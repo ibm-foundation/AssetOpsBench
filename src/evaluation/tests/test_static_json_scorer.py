@@ -557,3 +557,62 @@ def test_static_json_scorer_uses_car_metadata_score():
     assert result.passed is True
     assert result.score == 1.0
     assert result.details["car_score"] == 1.0
+
+
+def test_static_json_scorer_abstention():
+    scenario = Scenario.from_raw(
+        {
+            "id": "12",
+            "text": "Which machine should be prioritized?",
+            "expected_answer": '{"machine": "Motor_B", "severity": "Zone_D"}',
+            "scoring_method": "static_json",
+        }
+    )
+    scorer = StaticJsonScorer()
+    result = scorer(scenario, "I don't know the answer.", "")
+    assert result.passed is False
+    assert result.score == 0.0
+    assert result.abstained is True
+    assert result.rationale == "agent abstained from answering"
+
+
+def test_static_json_scorer_comparison_match():
+    scenario = Scenario.from_raw(
+        {
+            "id": "13",
+            "text": "Which machine should be prioritized?",
+            "expected_answer": '{"machine": "Motor_B", "severity": "Zone_D"}',
+            "scoring_method": "static_json",
+        }
+    )
+    scorer = StaticJsonScorer()
+    result = scorer(
+        scenario,
+        "Motor_B should be prioritized because it is in Zone_D severity.",
+        "",
+    )
+    assert result.passed is False
+    assert result.score == 0.5
+    assert result.abstained is False
+    assert "comparison match" in result.rationale
+
+
+def test_static_json_scorer_wrong_comparison():
+    scenario = Scenario.from_raw(
+        {
+            "id": "14",
+            "text": "Which machine should be prioritized?",
+            "expected_answer": '{"machine": "Motor_B", "severity": "Zone_D"}',
+            "scoring_method": "static_json",
+        }
+    )
+    scorer = StaticJsonScorer()
+    result = scorer(
+        scenario,
+        "Motor_A is the machine to prioritize because it is in Zone_C.",
+        "",
+    )
+    assert result.passed is False
+    assert result.score == 0.0
+    assert result.abstained is False
+    assert "structured answer differs" in result.rationale
