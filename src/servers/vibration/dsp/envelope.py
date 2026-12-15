@@ -22,6 +22,8 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.signal import butter, sosfilt, hilbert
 
+from .fft_analysis import single_sided_amplitude
+
 
 def bandpass_filter(
     signal: NDArray[np.floating],
@@ -87,6 +89,12 @@ def envelope_spectrum(
 
     Returns:
         dict with keys: frequencies, envelope_spectrum, filter_band, n_samples, fs
+
+    Note:
+        'envelope_spectrum' is the peak amplitude of each envelope component
+        (an envelope 1 + m*cos(2*pi*f*t) reads m at f). Earlier versions
+        divided by the signal length instead of the Hann window sum, so their
+        values were about half of the current ones (Hann coherent gain 0.5).
     """
     n = len(signal)
     if band_low is None:
@@ -109,7 +117,9 @@ def envelope_spectrum(
     window = np.hanning(n)
     fft_vals = np.fft.rfft(env_zero_mean * window, n=n_fft)
     freqs = np.fft.rfftfreq(n_fft, d=1.0 / fs)
-    magnitudes = (2.0 / n) * np.abs(fft_vals)
+    # Peak amplitude of each envelope component; DC/Nyquist are not doubled
+    # and a zero-sum window (np.hanning(2)) gives an all-zero spectrum.
+    magnitudes = single_sided_amplitude(fft_vals, window, n_fft)
 
     return {
         "frequencies": freqs.tolist(),

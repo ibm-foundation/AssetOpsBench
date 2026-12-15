@@ -331,6 +331,8 @@ return the card fields plus `message`; lineage returns `feature_id` / `model_id`
 | `list_known_bearings` | read | — | List all bearings in the built-in database. |
 | `diagnose_vibration` | read, cpu-centric | `data_id`, `rpm?`, `bearing_designation?`, `bearing_*?`, `bpfo_hz?`, `bpfi_hz?`, `bsf_hz?`, `ftf_hz?`, `machine_group?`, `machine_description?` | Full automated diagnosis: FFT + shaft features + bearing envelope + ISO 10816 + fault classification + markdown report. |
 
+**Amplitude baseline (changed in #759, tracked in #763):** FFT and envelope spectrum magnitudes are now the physical peak amplitude. A sine of amplitude A reads A at its frequency with every window (`hann`, `hamming`, `blackman`, `rectangular`); a DC offset reads its value at 0 Hz, and the DC and Nyquist bins are not doubled. Earlier versions divided by the signal length instead of the window sum, so their values were low by the window's coherent gain: current magnitudes are about 2x the old ones for `hann` (and for the envelope spectrum, which uses a Hann window), 1.85x for `hamming`, 2.38x for `blackman`, and unchanged for `rectangular`. Thresholds or expected values tuned on the old outputs need the same factor. If the window sums to zero (only possible for a 2-sample Hann envelope), the spectrum is all zeros.
+
 ## Running a server manually
 
 Servers are normally spawned on-demand by an agent client. To launch one directly for testing:
