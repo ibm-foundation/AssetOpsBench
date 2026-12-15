@@ -1,0 +1,42 @@
+{
+  "scenario_id": "vibration-cwru-severity-generalization-726",
+  "related_issues": ["#726", "#702", "#750"],
+  "acquisition_provenance": {
+    "dataset": "Case Western Reserve University (CWRU) Bearing Data Center",
+    "channel": "Drive End (DE)",
+    "fault_files_sampling_rate_hz": 12000,
+    "healthy_baseline_sampling_rate_hz": 48000,
+    "deduplication_note": "Excludes byte-identical Normal_2 duplicate recording per #750 audit.",
+    "total_recordings": 64,
+    "total_windows": 1270,
+    "grouping_unit": "recording_id"
+  },
+  "splits": {
+    "case_a_known_severity_cross_load": {
+      "held_out": "operating_condition",
+      "description": "Leave-one-motor-load-out split where fault severities (0.007 in, 0.014 in) exist in training.",
+      "train_fault_diameters_inches": ["0.000_normal", "0.007", "0.014"],
+      "eval_fault_diameters_inches": ["0.000_normal", "0.007", "0.014"],
+      "train_motor_loads_hp":,
+      "eval_motor_loads_hp":,
+      "reference_metrics": {
+        "accuracy": 0.969,
+        "macro_f1": 0.973,
+        "leaky_random_window_split_accuracy": 0.998
+      }
+    },
+    "case_b_unseen_severity_ood": {
+      "held_out": "fault_severity",
+      "description": "Leave-one-fault-size-out split evaluating generalization to unseen 0.021 in defect severity.",
+      "train_fault_diameters_inches": ["0.000_normal", "0.007", "0.014"],
+      "eval_fault_diameters_inches": ["0.021"],
+      "train_motor_loads_hp":,
+      "eval_motor_loads_hp":,
+      "reference_metrics": {
+        "accuracy": 0.298,
+        "trivial_majority_baseline_accuracy": 0.441,
+        "failure_mode": "unseen_severity_collapse"
+      }
+    }
+  }
+}
