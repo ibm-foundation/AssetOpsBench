@@ -1,4 +1,4 @@
-"""Opt-in evidence replay for a bounded, single-page IoT history check."""
+"""Opt-in scorer for bounded, single-page IoT history evidence checks."""
 
 import json
 import math
@@ -62,7 +62,13 @@ def _history_result(output, query, timestamps):
 def score_history(
     scenario: Scenario, answer: str, trajectory_text: str
 ) -> ScorerResult:
-    """Compare the final claim with tool evidence from this scenario's fixed window."""
+    """Validate a single-page, fixed-window IoT history claim.
+
+    Requires an unpaginated ``iot__history`` response (``cursor=None``,
+    ``has_more=False``, ``next_cursor=None``) covering the scenario's expected
+    timestamps. Does not verify or stitch arbitrary multi-page paginated
+    histories.
+    """
     policy = (scenario.evaluation_metadata or {}).get("history_evidence")
     if not isinstance(policy, dict) or not policy.get("timestamps"):
         return ScorerResult(
