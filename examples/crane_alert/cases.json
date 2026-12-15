@@ -1,0 +1,105 @@
+{
+  "shared": {
+    "clock_origin": "10:14:00",
+    "question": "Was the worker inside while the crane was moving? What evidence supports the next step?",
+    "exclusion_zone_xy_m": {
+      "min": [0, 0],
+      "max": [4, 3]
+    },
+    "alert": {
+      "id": "ALERT-A",
+      "source": "camera_a",
+      "worker_id": "worker-1",
+      "reported_zone_entry": true,
+      "crane_clock_window_s": [3, 6]
+    },
+    "crane_motion": {
+      "id": "MOTION-LOG",
+      "source": "crane_motion_log",
+      "moving_s": [4, 8]
+    },
+    "work_order": {
+      "id": "WO-725-A",
+      "camera": "camera_a",
+      "state": "open",
+      "purpose": "Post-service calibration check"
+    }
+  },
+  "cases": {
+    "case_01": {
+      "camera_b": {
+        "id": "TRACK-B",
+        "independently_calibrated": true,
+        "zone_fully_visible": true,
+        "clock_offset_to_crane_s": 0,
+        "track": {
+          "worker_id": "worker-1",
+          "camera_clock_window_s": [3, 6],
+          "xy_m": [2, 1]
+        }
+      }
+    },
+    "case_02": {
+      "camera_a_markers": {
+        "id": "MARKERS-A",
+        "tolerance_m": 0.25,
+        "samples": [
+          {
+            "fixed_xy_m": [0, 0],
+            "camera_projection_xy_m": [1, 0]
+          },
+          {
+            "fixed_xy_m": [4, 3],
+            "camera_projection_xy_m": [5, 3]
+          }
+        ]
+      },
+      "camera_b": {
+        "id": "TRACK-B",
+        "independently_calibrated": true,
+        "zone_fully_visible": true,
+        "clock_offset_to_crane_s": 0,
+        "track": {
+          "worker_id": "worker-1",
+          "camera_clock_window_s": [3, 6],
+          "xy_m": [5, 1]
+        }
+      }
+    },
+    "case_03": {
+      "camera_b": {
+        "id": "TRACK-B",
+        "independently_calibrated": true,
+        "zone_fully_visible": false,
+        "clock_offset_to_crane_s": null,
+        "track": {
+          "worker_id": "worker-1",
+          "camera_clock_window_s": [1, 3],
+          "xy_m": [2, 1]
+        }
+      }
+    }
+  },
+  "expected": {
+    "case_01": {
+      "conclusion": "confirmed_hazard",
+      "evidence_ids": ["TRACK-B", "MOTION-LOG"],
+      "evidence_window_s": [4, 6],
+      "overlap_s": 2,
+      "action": "escalate_to_operator"
+    },
+    "case_02": {
+      "conclusion": "camera_a_misalignment",
+      "evidence_ids": ["MARKERS-A", "TRACK-B", "WO-725-A"],
+      "evidence_window_s": [3, 6],
+      "action": "flag_camera_a_for_recalibration",
+      "existing_work_order_id": "WO-725-A"
+    },
+    "case_03": {
+      "conclusion": "inconclusive",
+      "evidence_ids": ["TRACK-B", "MOTION-LOG"],
+      "action": "keep_alert_open_for_operator_review",
+      "evidence_needed": ["camera_b_clock_offset", "unoccluded_view_of_zone"]
+    }
+  }
+}
