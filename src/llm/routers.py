@@ -68,20 +68,23 @@ def is_openai_compat(model_id: str) -> bool:
     return model_id.startswith(OPENAI_COMPAT_PREFIXES)
 
 
-def resolve_openai_compat_creds(model_id: str) -> RouterCreds | None:
-    """Resolve credentials for native OpenAI-compatible backends."""
-    if model_id.startswith(ATLASCLOUD_PREFIX):
-        api_key = os.environ.get("ATLASCLOUD_API_KEY")
-        if not api_key:
+def _resolve_atlascloud_creds(*, strict: bool) -> RouterCreds | None:
+    api_key = os.environ.get("ATLASCLOUD_API_KEY")
+    if not api_key:
+        if strict:
             raise ValueError(
                 "ATLASCLOUD_API_KEY must be set when using the 'atlascloud/' model prefix"
             )
-        return RouterCreds(
-            prefix=ATLASCLOUD_PREFIX,
-            base_url=os.environ.get("ATLASCLOUD_API_BASE")
-            or ATLASCLOUD_DEFAULT_BASE_URL,
-            api_key=api_key,
-        )
+        return None
+    return RouterCreds(
+        prefix=ATLASCLOUD_PREFIX,
+        base_url=os.environ.get("ATLASCLOUD_API_BASE") or ATLASCLOUD_DEFAULT_BASE_URL,
+        api_key=api_key,
+    )
+
+
+def resolve_openai_compat_creds(model_id: str) -> RouterCreds | None:
+    """Resolve credentials for native OpenAI-compatible backends."""
     return resolve_router_creds(model_id)
 
 
@@ -94,8 +97,10 @@ def resolve_router_creds(model_id: str, *, strict: bool = True) -> RouterCreds |
             ``None`` so the caller can fall back to its own defaults.
     """
     prefix = router_prefix(model_id)
-    if prefix is None or prefix not in PROXY_ROUTERS:
+    if prefix is None:
         return None
+    if prefix == ATLASCLOUD_PREFIX:
+        return _resolve_atlascloud_creds(strict=strict)
     base_env, key_env = PROXY_ROUTERS[prefix]
     base_url = os.environ.get(base_env)
     api_key = os.environ.get(key_env)

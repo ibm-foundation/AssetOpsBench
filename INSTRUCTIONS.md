@@ -326,7 +326,7 @@ uv run direct-llm-agent --model-id litellm_proxy/Azure/gpt-5-mini-2025-08-07 \
 
 # Direct model-only baseline through Atlas Cloud
 ATLASCLOUD_API_KEY=... uv run direct-llm-agent \
-  --model-id atlascloud/openai/gpt-5.4 \
+  --model-id atlascloud/qwen/qwen3.6-plus \
   'Return only JSON: {"test": 1}'
 ```
 

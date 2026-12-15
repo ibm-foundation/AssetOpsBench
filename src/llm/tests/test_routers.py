@@ -69,7 +69,6 @@ def test_resolve_router_creds_tokenrouter(monkeypatch):
 
 def test_resolve_router_creds_native_passthrough():
     assert resolve_router_creds("anthropic/claude-sonnet-4-6") is None
-    assert resolve_router_creds("atlascloud/openai/gpt-5.4") is None
 
 
 def test_resolve_openai_compat_creds_atlascloud(monkeypatch):
@@ -109,3 +108,21 @@ def test_resolve_router_creds_lenient_returns_none(monkeypatch):
     monkeypatch.delenv("LITELLM_BASE_URL", raising=False)
     monkeypatch.delenv("LITELLM_API_KEY", raising=False)
     assert resolve_router_creds("litellm_proxy/aws/x", strict=False) is None
+
+
+def test_resolve_router_creds_atlascloud_for_agent_runners(monkeypatch):
+    """Agent runners call resolve_router_creds directly, so Atlas must resolve there too."""
+    monkeypatch.setenv("ATLASCLOUD_API_KEY", "atlas-key")  # pragma: allowlist secret
+    monkeypatch.delenv("ATLASCLOUD_API_BASE", raising=False)
+
+    creds = resolve_router_creds("atlascloud/openai/gpt-5.4")
+
+    assert creds.prefix == ATLASCLOUD_PREFIX
+    assert creds.base_url == ATLASCLOUD_DEFAULT_BASE_URL
+
+
+def test_resolve_router_creds_atlascloud_non_strict_without_key(monkeypatch):
+    monkeypatch.delenv("ATLASCLOUD_API_KEY", raising=False)
+    assert resolve_router_creds("atlascloud/openai/gpt-5.4", strict=False) is None
+    with pytest.raises(ValueError, match="ATLASCLOUD_API_KEY"):
+        resolve_router_creds("atlascloud/openai/gpt-5.4")

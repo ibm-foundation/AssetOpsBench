@@ -2,7 +2,7 @@
 
 For gateways that expose the standard OpenAI Chat Completions API — such as
 `TokenRouter <https://www.tokenrouter.com>`_ and
-`Atlas Cloud <https://www.atlascloud.ai>`_ — we talk to them with the
+`Atlas Cloud <https://www.atlascloud.ai?utm_source=github&utm_medium=link&utm_campaign=assetopsbench>`_ — we talk to them with the
 ``openai`` SDK directly instead of routing through litellm.  litellm only
 earns its keep for providers that are *not* OpenAI-shaped (e.g. watsonx).
 
