@@ -7,6 +7,7 @@ import couchdb3
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 
+from servers.db_errors import DATA_UNAVAILABLE, db_failure_text
 from servers.iot.models import (
     AssetDetail,
     AssetSensorMatch,
@@ -100,7 +101,7 @@ def get_sensor_list(asset_id: str) -> List[str]:
     """Return sorted telemetry field names observed across all records for an asset."""
     if asset_id in _sensor_list_cache:
         return _sensor_list_cache[asset_id]
-    if not iot_db:
+    if iot_db is None:
         return []
     try:
         found = set()
@@ -123,7 +124,7 @@ def get_registry_sites() -> List[str]:
     global _registry_sites_cache
     if _registry_sites_cache is not None:
         return _registry_sites_cache
-    if not asset_db:
+    if asset_db is None:
         return []
     try:
         res = asset_db.find(
@@ -145,13 +146,27 @@ def known_sites() -> List[str]:
     return get_registry_sites() or DEFAULT_SITES
 
 
+def _missing_db_error(db: Any) -> Optional[ErrorResult]:
+    """Return an error when the database itself is absent or unreachable, so a
+    missing database is not reported as an unknown key."""
+    if db is not None and db.check():
+        return None
+    return ErrorResult(error=DATA_UNAVAILABLE)
+
+
+def _db_error(db: Any, exc: Exception) -> ErrorResult:
+    """Return the error for a failed database call, without the URL or database
+    name that HTTP client exceptions carry."""
+    return _missing_db_error(db) or ErrorResult(error=db_failure_text(exc))
+
+
 def _is_known_site(site_name: str) -> bool:
     return site_name in known_sites()
 
 
 def _site_asset_ids(site_name: str) -> List[str]:
     """Return asset ids registered at a site."""
-    if not asset_db:
+    if asset_db is None:
         return []
     try:
         res = asset_db.find(
@@ -167,7 +182,7 @@ def _site_asset_ids(site_name: str) -> List[str]:
 
 def _installed_sensors(asset_id: str, site_name: Optional[str] = None) -> List[str]:
     """Return registry sensor names installed on an asset."""
-    if not asset_db:
+    if asset_db is None:
         return []
     try:
         selector: Dict[str, Any] = {"assetnum": asset_id}
@@ -182,14 +197,19 @@ def _installed_sensors(asset_id: str, site_name: Optional[str] = None) -> List[s
 
 
 @mcp.tool(title="List Sites")
-def sites() -> SitesResult:
+def sites() -> Union[SitesResult, ErrorResult]:
     """List sorted site identifiers available in the asset registry.
 
     Returns:
-        SitesResult: Distinct site identifiers, or `["MAIN"]` when none are
-        available.
+        SitesResult: Distinct site identifiers, or `["MAIN"]` when the registry
+        lists none.
     """
-    return SitesResult(sites=known_sites())
+    registry_sites = get_registry_sites()
+    if not registry_sites:
+        missing = _missing_db_error(asset_db)
+        if missing:
+            return missing
+    return SitesResult(sites=registry_sites or DEFAULT_SITES)
 
 
 @mcp.tool(title="List Asset IDs")
@@ -206,9 +226,12 @@ def asset_ids(site_name: str) -> Union[AssetsResult, ErrorResult]:
         AssetsResult: Sorted asset identifiers and their count.
     """
     if not _is_known_site(site_name):
-        return ErrorResult(error=f"unknown site {site_name}")
-    if not asset_db:
-        return ErrorResult(error="asset registry database not connected")
+        return _missing_db_error(asset_db) or ErrorResult(
+            error=f"unknown site {site_name}"
+        )
+    missing = _missing_db_error(asset_db)
+    if missing:
+        return missing
     try:
         res = asset_db.find(
             {"siteid": site_name},
@@ -224,7 +247,7 @@ def asset_ids(site_name: str) -> Union[AssetsResult, ErrorResult]:
         )
     except Exception as e:
         logger.error(f"asset_ids failed: {e}")
-        return ErrorResult(error=str(e))
+        return _db_error(asset_db, e)
 
 
 @mcp.tool(title="Get Asset Detail")
@@ -244,9 +267,12 @@ def asset_detail(site_name: str, asset_id: str) -> Union[AssetDetail, ErrorResul
         when absent.
     """
     if not _is_known_site(site_name):
-        return ErrorResult(error=f"unknown site {site_name}")
-    if not asset_db:
-        return ErrorResult(error="asset registry database not connected")
+        return _missing_db_error(asset_db) or ErrorResult(
+            error=f"unknown site {site_name}"
+        )
+    missing = _missing_db_error(asset_db)
+    if missing:
+        return missing
 
     try:
         res = asset_db.find(
@@ -265,7 +291,9 @@ def asset_detail(site_name: str, asset_id: str) -> Union[AssetDetail, ErrorResul
         )
         docs = res.get("docs", [])
         if not docs:
-            return ErrorResult(error=f"unknown asset_id {asset_id} at site {site_name}")
+            return _missing_db_error(asset_db) or ErrorResult(
+                error=f"unknown asset_id {asset_id} at site {site_name}"
+            )
 
         doc = docs[0]
         sensors = list(doc.get("sensors") or [])
@@ -295,7 +323,7 @@ def asset_detail(site_name: str, asset_id: str) -> Union[AssetDetail, ErrorResul
         )
     except Exception as e:
         logger.error(f"asset_detail failed: {e}")
-        return ErrorResult(error=str(e))
+        return _db_error(asset_db, e)
 
 
 @mcp.tool(title="List Measured Sensors")
@@ -316,13 +344,18 @@ def measured_sensors(
         SensorsResult: Observed measurement field names and their count.
     """
     if not _is_known_site(site_name):
-        return ErrorResult(error=f"unknown site {site_name}")
-    if not iot_db:
-        return ErrorResult(error="IoT records database not connected")
+        return _missing_db_error(asset_db) or ErrorResult(
+            error=f"unknown site {site_name}"
+        )
+    missing = _missing_db_error(iot_db)
+    if missing:
+        return missing
 
     sensor_list = get_sensor_list(asset_id)
     if not sensor_list:
-        return ErrorResult(error=f"unknown asset_id {asset_id} or no sensors found")
+        return _missing_db_error(iot_db) or ErrorResult(
+            error=f"unknown asset_id {asset_id} or no sensors found"
+        )
 
     return SensorsResult(
         site_name=site_name,
@@ -354,9 +387,12 @@ def installed_sensors(
         SensorsResult: Sensor names in registry order and their count.
     """
     if not _is_known_site(site_name):
-        return ErrorResult(error=f"unknown site {site_name}")
-    if not asset_db:
-        return ErrorResult(error="asset registry database not connected")
+        return _missing_db_error(asset_db) or ErrorResult(
+            error=f"unknown site {site_name}"
+        )
+    missing = _missing_db_error(asset_db)
+    if missing:
+        return missing
 
     try:
         res = asset_db.find(
@@ -366,7 +402,9 @@ def installed_sensors(
         )
         docs = res.get("docs", [])
         if not docs:
-            return ErrorResult(error=f"unknown asset_id {asset_id} at site {site_name}")
+            return _missing_db_error(asset_db) or ErrorResult(
+                error=f"unknown asset_id {asset_id} at site {site_name}"
+            )
         names = list(docs[0].get("sensors") or [])
         return SensorsResult(
             site_name=site_name,
@@ -377,7 +415,7 @@ def installed_sensors(
         )
     except Exception as e:
         logger.error(f"installed_sensors failed: {e}")
-        return ErrorResult(error=str(e))
+        return _db_error(asset_db, e)
 
 
 @mcp.tool(title="List Assets")
@@ -400,9 +438,12 @@ def assets(
         type, vintage, and installed-sensor count.
     """
     if not _is_known_site(site_name):
-        return ErrorResult(error=f"unknown site {site_name}")
-    if not asset_db:
-        return ErrorResult(error="asset registry database not connected")
+        return _missing_db_error(asset_db) or ErrorResult(
+            error=f"unknown site {site_name}"
+        )
+    missing = _missing_db_error(asset_db)
+    if missing:
+        return missing
     try:
         selector: Dict[str, Any] = {"siteid": site_name}
         if assettype:
@@ -435,7 +476,7 @@ def assets(
         )
     except Exception as e:
         logger.error(f"assets failed: {e}")
-        return ErrorResult(error=str(e))
+        return _db_error(asset_db, e)
 
 
 @mcp.tool(title="Find Assets By Sensors")
@@ -466,21 +507,32 @@ def find_assets_by_sensors(
         sensor names found.
     """
     if not _is_known_site(site_name):
-        return ErrorResult(error=f"unknown site {site_name}")
+        return _missing_db_error(asset_db) or ErrorResult(
+            error=f"unknown site {site_name}"
+        )
     if match not in ("all", "any"):
         return ErrorResult(error="match must be 'all' or 'any'")
     if source not in ("measured", "installed"):
         return ErrorResult(error="source must be 'measured' or 'installed'")
     if not sensors:
         return ErrorResult(error="provide at least one sensor name")
-    if not asset_db:
-        return ErrorResult(error="asset registry database not connected")
-    if source == "measured" and not iot_db:
-        return ErrorResult(error="IoT records database not connected")
+    missing = _missing_db_error(asset_db)
+    if missing:
+        return missing
+    if source == "measured":
+        missing = _missing_db_error(iot_db)
+        if missing:
+            return missing
+
+    site_asset_ids = _site_asset_ids(site_name)
+    if not site_asset_ids:
+        missing = _missing_db_error(asset_db)
+        if missing:
+            return missing
 
     query_sensors = list(dict.fromkeys(sensors))
     matches: List[AssetSensorMatch] = []
-    for asset_id in _site_asset_ids(site_name):
+    for asset_id in site_asset_ids:
         available = (
             get_sensor_list(asset_id)
             if source == "measured"
@@ -521,6 +573,11 @@ def find_assets_by_sensors(
             matches.append(
                 AssetSensorMatch(asset_id=asset_id, matched_sensors=matched)
             )
+
+    if not matches and source == "measured":
+        missing = _missing_db_error(iot_db)
+        if missing:
+            return missing
 
     return FindAssetsResult(
         site_name=site_name,
@@ -566,12 +623,15 @@ def stream_extent(
         interval implied by the span and count.
     """
     if not _is_known_site(site_name):
-        return ErrorResult(error=f"unknown site {site_name}")
+        return _missing_db_error(asset_db) or ErrorResult(
+            error=f"unknown site {site_name}"
+        )
     validation_error = _validate_dates(start, end)
     if validation_error:
         return ErrorResult(error=validation_error)
-    if not iot_db:
-        return ErrorResult(error="IoT records database not connected")
+    missing = _missing_db_error(iot_db)
+    if missing:
+        return missing
     if sensor is not None and not sensor.strip():
         return ErrorResult(error="sensor must not be empty")
     if sensor in RESERVED_FIELDS:
@@ -606,7 +666,7 @@ def stream_extent(
             total_records += 1
 
         if total_records == 0:
-            return ErrorResult(
+            return _missing_db_error(iot_db) or ErrorResult(
                 error=f"no records for asset_id {asset_id}"
                 + (f", sensor {sensor}" if sensor else "")
             )
@@ -638,7 +698,9 @@ def stream_extent(
         return ErrorResult(error=str(e))
     except Exception as e:
         logger.error(f"stream_extent failed: {e}")
-        return ErrorResult(error="unable to inspect telemetry stream extent")
+        return _missing_db_error(iot_db) or ErrorResult(
+            error="unable to inspect telemetry stream extent"
+        )
 
 
 @mcp.tool(title="Get Sensor History")
@@ -678,12 +740,15 @@ def history(
         and cursor fields for the next page.
     """
     if not _is_known_site(site_name):
-        return ErrorResult(error=f"unknown site {site_name}")
+        return _missing_db_error(asset_db) or ErrorResult(
+            error=f"unknown site {site_name}"
+        )
     validation_error = _validate_dates(start, end)
     if validation_error:
         return ErrorResult(error=validation_error)
-    if not iot_db:
-        return ErrorResult(error="IoT records database not connected")
+    missing = _missing_db_error(iot_db)
+    if missing:
+        return missing
     if isinstance(limit, bool) or not 1 <= limit <= PAGE_SIZE:
         return ErrorResult(error=f"limit must be between 1 and {PAGE_SIZE}")
 
@@ -704,7 +769,9 @@ def history(
             )
         available_sensors = get_sensor_list(asset_id)
         if not available_sensors:
-            return ErrorResult(error=f"unknown asset_id {asset_id} or no sensors found")
+            return _missing_db_error(iot_db) or ErrorResult(
+                error=f"unknown asset_id {asset_id} or no sensors found"
+            )
         unknown = [
             sensor for sensor in selected_sensors if sensor not in available_sensors
         ]
@@ -763,7 +830,9 @@ def history(
         return ErrorResult(error=str(e))
     except Exception as e:
         logger.error(f"history failed: {e}")
-        return ErrorResult(error="unable to retrieve telemetry history")
+        return _missing_db_error(iot_db) or ErrorResult(
+            error="unable to retrieve telemetry history"
+        )
 
     next_cursor = None
     if has_more:
@@ -813,9 +882,12 @@ def latest_reading(
         LatestReadingResult: Selected timestamp, values, and age in seconds.
     """
     if not _is_known_site(site_name):
-        return ErrorResult(error=f"unknown site {site_name}")
-    if not iot_db:
-        return ErrorResult(error="IoT records database not connected")
+        return _missing_db_error(asset_db) or ErrorResult(
+            error=f"unknown site {site_name}"
+        )
+    missing = _missing_db_error(iot_db)
+    if missing:
+        return missing
     if sensor is not None and not sensor.strip():
         return ErrorResult(error="sensor must not be empty")
     if sensor in RESERVED_FIELDS:
@@ -828,7 +900,9 @@ def latest_reading(
     if sensor is not None:
         available_sensors = get_sensor_list(asset_id)
         if not available_sensors:
-            return ErrorResult(error=f"unknown asset_id {asset_id} or no sensors found")
+            return _missing_db_error(iot_db) or ErrorResult(
+                error=f"unknown asset_id {asset_id} or no sensors found"
+            )
         if sensor not in available_sensors:
             return ErrorResult(error=f"unknown sensor {sensor} for asset_id {asset_id}")
 
@@ -856,10 +930,12 @@ def latest_reading(
         return ErrorResult(error=str(e))
     except Exception as e:
         logger.error(f"latest_reading failed: {e}")
-        return ErrorResult(error="unable to retrieve latest telemetry reading")
+        return _missing_db_error(iot_db) or ErrorResult(
+            error="unable to retrieve latest telemetry reading"
+        )
 
     if latest_doc is None or latest_timestamp is None or latest_datetime is None:
-        return ErrorResult(
+        return _missing_db_error(iot_db) or ErrorResult(
             error=f"no records for asset_id {asset_id}"
             + (f", sensor {sensor}" if sensor else "")
         )
@@ -903,9 +979,12 @@ def sensor_coverage(
         and chronological bounds, sorted by field name.
     """
     if not _is_known_site(site_name):
-        return ErrorResult(error=f"unknown site {site_name}")
-    if not iot_db:
-        return ErrorResult(error="IoT records database not connected")
+        return _missing_db_error(asset_db) or ErrorResult(
+            error=f"unknown site {site_name}"
+        )
+    missing = _missing_db_error(iot_db)
+    if missing:
+        return missing
 
     selector: Dict[str, Any] = {
         "asset_id": asset_id,
@@ -930,10 +1009,14 @@ def sensor_coverage(
         return ErrorResult(error=str(e))
     except Exception as e:
         logger.error(f"sensor_coverage failed: {e}")
-        return ErrorResult(error="unable to calculate sensor coverage")
+        return _missing_db_error(iot_db) or ErrorResult(
+            error="unable to calculate sensor coverage"
+        )
 
     if docs_scanned == 0:
-        return ErrorResult(error=f"unknown asset_id {asset_id} or no records found")
+        return _missing_db_error(iot_db) or ErrorResult(
+            error=f"unknown asset_id {asset_id} or no records found"
+        )
 
     sensors = [coverage[field].result(field) for field in sorted(coverage)]
     message = (
@@ -981,12 +1064,15 @@ def sensor_stats(
         population standard deviation, and earliest/latest numeric timestamps.
     """
     if not _is_known_site(site_name):
-        return ErrorResult(error=f"unknown site {site_name}")
+        return _missing_db_error(asset_db) or ErrorResult(
+            error=f"unknown site {site_name}"
+        )
     validation_error = _validate_dates(start, end)
     if validation_error:
         return ErrorResult(error=validation_error)
-    if not iot_db:
-        return ErrorResult(error="IoT records database not connected")
+    missing = _missing_db_error(iot_db)
+    if missing:
+        return missing
     if sensor is not None and not sensor.strip():
         return ErrorResult(error="sensor must not be empty")
     if sensor in RESERVED_FIELDS:
@@ -996,7 +1082,9 @@ def sensor_stats(
 
     available_sensors = get_sensor_list(asset_id)
     if not available_sensors:
-        return ErrorResult(error=f"unknown asset_id {asset_id} or no sensors found")
+        return _missing_db_error(iot_db) or ErrorResult(
+            error=f"unknown asset_id {asset_id} or no sensors found"
+        )
     if sensor is not None and sensor not in available_sensors:
         return ErrorResult(error=f"unknown sensor {sensor} for asset_id {asset_id}")
 
@@ -1035,10 +1123,12 @@ def sensor_stats(
         return ErrorResult(error=str(e))
     except Exception as e:
         logger.error(f"sensor_stats failed: {e}")
-        return ErrorResult(error="unable to calculate sensor statistics")
+        return _missing_db_error(iot_db) or ErrorResult(
+            error="unable to calculate sensor statistics"
+        )
 
     if records_in_window == 0:
-        return ErrorResult(
+        return _missing_db_error(iot_db) or ErrorResult(
             error=f"no records for asset_id {asset_id}"
             + (f", sensor {sensor}" if sensor else "")
         )
