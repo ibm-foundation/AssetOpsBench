@@ -1,0 +1,1 @@
+During an overnight reliability review, check the current condition of pump PUMP-X1 at the MAIN site from its sensor readings and report whether the pump is operating normally. If maintenance action is warranted, draft a work order, record where the evidence came from, and leave the work order pending approval.
