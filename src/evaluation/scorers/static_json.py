@@ -25,6 +25,11 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from ..comparison import (
+    COMPARISON_PARTIAL_CREDIT,
+    is_abstention,
+    is_comparison_match,
+)
 from ..models import Scenario, ScorerResult
 from . import register
 
@@ -1043,27 +1048,34 @@ def evaluate_static_json_batch(
     }
 
 
-def is_abstained(answer: Any) -> bool:
-    """Detect if the answer is empty or explicitly abstains."""
+def _mode_key(parsed: Any) -> str | None:
+    """Return the key of a one-key response/clarification/abstain answer."""
+    if not isinstance(parsed, dict) or len(parsed) != 1:
+        return None
+    key = str(next(iter(parsed))).strip().lower()
+    return key if key in _MODE_KEYS else None
+
+
+def is_abstained(answer: Any, gold_answer: Any = None) -> bool:
+    """Return whether an answer is empty or explicitly declines to answer.
+
+    Structured answers abstain through the ``abstain`` mode key, or when every
+    value declines to answer. Empty containers and nulls are answers, because
+    they can state that nothing was found.
+    """
     if answer is None:
         return True
-    raw = str(answer).strip().lower()
-    if not raw:
-        return True
-    content = extract_answer_text(answer).strip().lower()
-    if not content:
-        return True
 
-    abstention_phrases = [
-        "i don't know",
-        "i do not know",
-        "i cannot answer",
-        "i can't answer",
-        "not enough information",
-        "unable to determine",
-        "cannot determine",
-    ]
-    return any(phrase in raw or phrase in content for phrase in abstention_phrases)
+    parsed = parse_structured_answer(answer)
+    mode = _mode_key(parsed)
+    if mode in {"abstain", "clarification"}:
+        return mode == "abstain"
+    if isinstance(parsed, (dict, list, tuple)):
+        values = flatten_answer(parsed).values()
+        return bool(values) and all(is_abstention(value) for value in values)
+
+    gold_values = flatten_answer(gold_answer).values() if gold_answer else ()
+    return is_abstention(extract_answer_text(answer), gold_values)
 
 
 class StaticJsonScorer:
@@ -1093,47 +1105,37 @@ class StaticJsonScorer:
 
         static_score = evaluate_static_json(gold_answer, answer)
         passed = static_score.strict_exact_match_accuracy == 1.0
-        score = round(static_score.f1, 3)
-        abstained = False
-        rationale = (
-            "strict structured match"
-            if passed
-            else "structured answer differs from ground truth"
+        gold_mode = _mode_key(parse_structured_answer(gold_answer))
+        # A correct answer only counts as an abstention if one was expected.
+        abstained = (
+            gold_mode == "abstain" if passed else is_abstained(answer, gold_answer)
         )
+        partial_credit = 0.0
 
-        if not passed and static_score.exact_value_matches == 0:
-            if is_abstained(answer):
-                abstained = True
-                rationale = "agent abstained from answering"
-            else:
-                gold_flat = flatten_answer(gold_answer)
-                if gold_flat and len(gold_flat) <= 2:
-                    raw_answer_lower = str(answer).lower()
-                    values_found = sum(
-                        1
-                        for val in gold_flat.values()
-                        if str(val).lower() in raw_answer_lower
-                    )
-                    if values_found == len(gold_flat):
-                        score = 0.5
-                        rationale = "comparison match (values found in text but structure missing)"
-                        static_score.details.append(
-                            KeyComparison(
-                                key="comparison_match",
-                                gold_value=str(list(gold_flat.values())),
-                                model_value="found in text",
-                                exact=False,
-                                match_type="comparison",
-                                similarity=0.5,
-                                accepted=False,
-                            )
-                        )
+        if passed:
+            rationale = "strict structured match"
+        elif abstained:
+            rationale = "agent abstained from answering"
+        elif (
+            gold_mode is None
+            and static_score.exact_value_matches == 0
+            and is_comparison_match(
+                extract_answer_text(answer),
+                flatten_answer(gold_answer).values(),
+                scenario.text,
+            )
+        ):
+            partial_credit = COMPARISON_PARTIAL_CREDIT
+            rationale = "comparison match without the expected structure"
+        else:
+            rationale = "structured answer differs from ground truth"
 
         return ScorerResult(
             scorer=self.name,
             passed=passed,
-            score=score,
+            score=round(static_score.f1, 3),
             abstained=abstained,
+            partial_credit=partial_credit,
             rationale=rationale,
             details=static_score.to_dict(),
         )

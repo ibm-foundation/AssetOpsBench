@@ -1,3 +1,5 @@
+import pytest
+
 from evaluation.scorers.static_json import (
     evaluate_static_json,
     evaluate_static_json_batch,
@@ -559,60 +561,168 @@ def test_static_json_scorer_uses_car_metadata_score():
     assert result.details["car_score"] == 1.0
 
 
-def test_static_json_scorer_abstention():
+_COMPARISON_GOLD = '{"machine": "Motor_B", "severity": "Zone_D"}'
+
+
+def _score_comparison(
+    answer,
+    gold=_COMPARISON_GOLD,
+    question="Which machine should be prioritized?",
+):
     scenario = Scenario.from_raw(
         {
             "id": "12",
-            "text": "Which machine should be prioritized?",
-            "expected_answer": '{"machine": "Motor_B", "severity": "Zone_D"}',
+            "text": question,
+            "expected_answer": gold,
             "scoring_method": "static_json",
         }
     )
-    scorer = StaticJsonScorer()
-    result = scorer(scenario, "I don't know the answer.", "")
+    return StaticJsonScorer()(scenario, answer, "")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "",
+        "I don't know the answer.",
+        "I don\u2019t know.",
+        "There is insufficient data to decide.",
+        "I cannot determine whether Motor_B in Zone_D is worse.",
+        "Motor_B is in Zone_D. I cannot determine which to prioritize.",
+        "I reviewed Motor_A. I am unable to determine the priority.",
+        '{"abstain": "The readings are missing."}',
+        '{"machine": "I don\'t know", "severity": "cannot determine"}',
+    ],
+)
+def test_comparison_abstention_is_flagged(answer):
+    result = _score_comparison(answer)
+
+    assert result.abstained is True
     assert result.passed is False
     assert result.score == 0.0
-    assert result.abstained is True
+    assert result.partial_credit == 0.0
     assert result.rationale == "agent abstained from answering"
 
 
-def test_static_json_scorer_comparison_match():
-    scenario = Scenario.from_raw(
-        {
-            "id": "13",
-            "text": "Which machine should be prioritized?",
-            "expected_answer": '{"machine": "Motor_B", "severity": "Zone_D"}',
-            "scoring_method": "static_json",
-        }
-    )
-    scorer = StaticJsonScorer()
-    result = scorer(
-        scenario,
-        "Motor_B should be prioritized because it is in Zone_D severity.",
-        "",
-    )
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Motor_A, Zone_C. I do not know the exact RUL.",
+        "I'm not sure, but Motor_A in Zone_C.",
+        '{"machine": "Motor_A", "severity": "cannot determine"}',
+        '{"clarification": "I cannot determine which motor you mean."}',
+        "[]",
+        '{"machine": null}',
+    ],
+)
+def test_wrong_or_hedged_answer_is_not_abstention(answer):
+    result = _score_comparison(answer)
+
+    assert result.abstained is False
     assert result.passed is False
-    assert result.score == 0.5
+    assert result.partial_credit == 0.0
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Motor_B should be prioritized because it is in Zone_D severity.",
+        "Motor B comes first; its severity is Zone D.",
+        "Prioritize Motor_B over Motor_A, since Motor_B is in Zone_D.",
+        "Motor_B, not Motor_A, is the priority. It is in Zone_D.",
+        "Between Motor_A and Motor_B, Motor_B is worse: Zone_D.",
+        "Motor_B is in Zone_D, which is not acceptable for long-term operation.",
+        "Motor_B, Zone_D. I do not know the exact RUL.",
+        '{"asset": "Motor_B", "zone": "Zone_D"}',
+    ],
+)
+def test_comparison_match_earns_partial_credit_only(answer):
+    result = _score_comparison(answer)
+
+    assert result.partial_credit == 0.5
+    assert result.passed is False
+    assert result.score == 0.0
     assert result.abstained is False
     assert "comparison match" in result.rationale
 
 
-def test_static_json_scorer_wrong_comparison():
-    scenario = Scenario.from_raw(
-        {
-            "id": "14",
-            "text": "Which machine should be prioritized?",
-            "expected_answer": '{"machine": "Motor_B", "severity": "Zone_D"}',
-            "scoring_method": "static_json",
-        }
-    )
-    scorer = StaticJsonScorer()
-    result = scorer(
-        scenario,
-        "Motor_A is the machine to prioritize because it is in Zone_C.",
-        "",
-    )
-    assert result.passed is False
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Motor_B should NOT be prioritized, and it is not in Zone_D.",
+        "Motor_B shouldn\u2019t be prioritized even though it is in Zone_D.",
+        "Motor_B is in Zone_D. It should not be prioritized.",
+        "Avoid Motor_B; Zone_D.",
+        "Motor_B is in Zone_D but is the lowest priority.",
+        "Neither Motor_B nor Zone_D is correct.",
+    ],
+)
+def test_negated_comparison_gets_no_credit(answer):
+    result = _score_comparison(answer)
+
+    assert result.partial_credit == 0.0
     assert result.score == 0.0
+    assert result.passed is False
     assert result.abstained is False
-    assert "structured answer differs" in result.rationale
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Motor_A is the machine to prioritize because it is in Zone_C.",
+        "Prioritize Motor_A over Motor_B, since Motor_A is in Zone_D.",
+        "Motor_A is in Zone_D and Motor_B is in Zone_A, so Motor_A goes first.",
+        "Motor_B is fine, but Motor_A is in Zone_D, so prioritize Motor_A.",
+        "Compared to Motor_B, Motor_A is worse: Zone_D.",
+        "Motor_B2 should be prioritized; it is in Zone_D.",
+        "Motor_B is in Zone_D or Zone_C.",
+    ],
+)
+def test_wrong_entity_comparison_gets_no_credit(answer):
+    result = _score_comparison(answer)
+
+    assert result.partial_credit == 0.0
+    assert result.score == 0.0
+    assert result.passed is False
+    assert result.abstained is False
+
+
+def test_wrong_entity_of_another_kind_is_recognised_from_the_question():
+    result = _score_comparison(
+        "Pump-3 is the priority. Motor_B is only in Zone_D.",
+        question="Should Pump-3 or Motor_B be prioritized?",
+    )
+
+    assert result.partial_credit == 0.0
+
+
+@pytest.mark.parametrize(
+    ("gold", "answer"),
+    [
+        ('{"count": 1}', "There are 10 faults and 1 is critical."),
+        ('{"faulty": "yes"}', "Yes, though the data shows it is healthy."),
+        (
+            '{"first": "Motor_A", "second": "Motor_B"}',
+            "Motor_B goes first, followed by Motor_A.",
+        ),
+    ],
+)
+def test_ambiguous_gold_values_are_not_eligible_for_credit(gold, answer):
+    assert _score_comparison(answer, gold=gold).partial_credit == 0.0
+
+
+def test_strict_pass_has_no_partial_credit():
+    result = _score_comparison(_COMPARISON_GOLD)
+
+    assert result.passed is True
+    assert result.score == 1.0
+    assert result.partial_credit == 0.0
+    assert result.abstained is False
+
+
+def test_expected_abstention_passes_and_keeps_its_flag():
+    gold = '{"abstain": "Cannot determine because the date is missing."}'
+    result = _score_comparison(gold, gold=gold)
+
+    assert result.passed is True
+    assert result.abstained is True

@@ -63,6 +63,27 @@ def test_build_report_totals_and_breakdown():
     }
 
 
+def test_score_summary_separates_abstention_and_partial_credit_from_pass():
+    passed = _result("iot", True)
+    abstained = _result("iot", False)
+    abstained.score.abstained = True
+    partial = _result("iot", False)
+    partial.score.partial_credit = 0.5
+
+    report = build_report([passed, abstained, partial])
+    summary = report.score_summary["plan-execute_watsonx/ibm/granite"]
+
+    assert summary["passed"] == 1
+    assert summary["abstained_total"] == 1
+    assert summary["partial_credit_total"] == 1
+    assert summary["partial_credit_avg"] == round(0.5 / 3, 4)
+    assert summary["score_avg"] == round(1 / 3, 4)
+
+    text = render_summary(report)
+    assert "abstained: 1" in text
+    assert "partial_credit: 1" in text
+
+
 def test_build_report_handles_empty():
     report = build_report([])
     assert report.totals["scenarios"] == 0

@@ -73,12 +73,16 @@ class ScorerResult(BaseModel):
     ``scorer`` is the registered name of the scorer that produced this
     result — distinct from ``Scenario.scoring_method``, which is the
     *requested* scorer on the input side.
+
+    ``abstained`` marks answers that decline to answer. ``partial_credit`` is
+    reported separately and never contributes to ``score`` or ``passed``.
     """
 
     scorer: str
     passed: bool
     score: float = 0.0
     abstained: bool = False
+    partial_credit: float = 0.0
     rationale: str = ""
     details: dict[str, Any] = Field(default_factory=dict)
 
