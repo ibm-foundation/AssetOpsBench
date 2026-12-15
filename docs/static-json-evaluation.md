@@ -246,6 +246,40 @@ object.
 
 The scorer marks a scenario as passed only when the structured answer is a strict exact match. Partial correctness is still available through `score`, `f1`, `partial_exact_match_accuracy`, and detailed key-level results.
 
+### Abstention and comparison answers
+
+Some scenarios ask the agent to compare two items, and the agent may answer in
+prose, or under different keys, instead of using the expected structure. Two
+top-level result fields describe these cases. Neither one changes `passed` or
+`score`.
+
+| Field            | Meaning                                                                      |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `abstained`      | `true` when the answer is empty or declines to answer the question           |
+| `partial_credit` | `0.5` when the answer clearly selects every gold value, otherwise `0.0`      |
+
+For the gold answer `{"machine": "Motor_B", "severity": "Zone_D"}`:
+
+| Model answer                                          | `passed` | `score` | `partial_credit` | `abstained` |
+| ----------------------------------------------------- | -------- | ------- | ---------------- | ----------- |
+| `{"machine": "Motor_B", "severity": "Zone_D"}`        | `true`   | 1.0     | 0.0              | `false`     |
+| Motor_B should be prioritized because it is in Zone_D | `false`  | 0.0     | 0.5              | `false`     |
+| Motor_B should not be prioritized; Zone_D             | `false`  | 0.0     | 0.0              | `false`     |
+| Prioritize Motor_A over Motor_B, as it is in Zone_D   | `false`  | 0.0     | 0.0              | `false`     |
+| I cannot determine which motor is worse               | `false`  | 0.0     | 0.0              | `true`      |
+
+Partial credit applies only to gold answers with one or two text values, at
+least one of which is an identifier such as `Motor_B`. CAR scenarios, bare
+numbers and yes/no values are not eligible. Values must match as whole tokens,
+so `Motor_B2` does not match `Motor_B`.
+
+The check uses text rules, not language understanding, and withholds credit when
+the choice is ambiguous. For example, "Motor_B is in Zone_D while Motor_A is in
+Zone_B" earns none because it never says which motor was chosen.
+
+The report summary for each runner and model includes `abstained_total`,
+`partial_credit_total` and `partial_credit_avg`.
+
 ### CAR metrics and pass criteria
 
 For CAR scenarios, the scorer evaluates the answer as a mode-selection task plus

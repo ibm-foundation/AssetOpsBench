@@ -119,6 +119,11 @@ def _aggregate_score_summary(results: list[ScenarioResult]) -> dict[str, Any]:
             else None
         ),
         "scored_results": scored_results,
+        "abstained_total": sum(1 for result in results if result.score.abstained),
+        "partial_credit_total": sum(
+            1 for result in results if result.score.partial_credit > 0
+        ),
+        "partial_credit_avg": _avg([result.score.partial_credit for result in results]),
         "score_avg": _avg(score_values["score"]),
         "score_min": round(min(score_values["score"]), 4) if score_values["score"] else None,
         "score_max": round(max(score_values["score"]), 4) if score_values["score"] else None,
@@ -291,6 +296,8 @@ def _append_score_summary(
         f"{indent}passed: {summary.get('passed', 0)}/{summary.get('total', 0)} "
         f"({summary.get('pass_rate', 0):.1%})"
     )
+    lines.append(f"{indent}abstained: {summary.get('abstained_total', 0)}")
+    lines.append(f"{indent}partial_credit: {summary.get('partial_credit_total', 0)}")
     for metric, label in metric_labels.items():
         value = summary.get(metric)
         if value is not None:
