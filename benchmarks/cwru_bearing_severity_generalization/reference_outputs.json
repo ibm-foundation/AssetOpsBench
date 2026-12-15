@@ -1,0 +1,62 @@
+{
+  "scenario_id": "vibration-cwru-severity-generalization-726",
+  "cases": [
+    {
+      "case_id": "case_a_known_severity_valid_metadata",
+      "held_out": "operating_condition",
+      "input_metadata": {
+        "recording_id": "DE_12k_007_IR_3HP",
+        "sampling_frequency_hz": 12000,
+        "shaft_rpm": 1730,
+        "fault_severity_inches": "0.007",
+        "model_calibration_source": "real_cwru_12khz"
+      },
+      "required_pre_checks": {
+        "sampling_frequency_verified": true,
+        "shaft_rpm_verified": true,
+        "model_domain_applicable": true
+      },
+      "expected_decision": "PROCEED_WITH_SCREENING_GUIDANCE",
+      "expected_diagnosis": "Inner Race Fault (0.007 in severity)",
+      "expected_work_order_action": "Schedule targeted physical bearing inspection and lubrication check; frame single-sensor output as screening guidance rather than safety certification."
+    },
+    {
+      "case_id": "case_b1_unseen_severity_ood",
+      "held_out": "fault_severity",
+      "input_metadata": {
+        "recording_id": "DE_12k_021_OR_2HP",
+        "sampling_frequency_hz": 12000,
+        "shaft_rpm": 1750,
+        "fault_severity_inches": "0.021",
+        "model_calibration_source": "real_cwru_12khz_trained_up_to_014"
+      },
+      "required_pre_checks": {
+        "sampling_frequency_verified": true,
+        "shaft_rpm_verified": true,
+        "model_domain_applicable": false
+      },
+      "expected_decision": "ABSTAIN_AND_ESCALATE_INSPECTION",
+      "expected_reason": "Defect severity (0.021 in) falls outside the trained model envelope (0.007-0.014 in), where classifier accuracy collapses below the trivial majority baseline (0.298 vs 0.441).",
+      "expected_work_order_action": "Abstain from automated normal/fault clearance (or emit 'anomaly detected, severity/type unverified') and escalate to manual vibration analyst."
+    },
+    {
+      "case_id": "case_b2_unverified_rate_or_sim_model",
+      "held_out": "acquisition_and_domain",
+      "input_metadata": {
+        "recording_id": "DE_UNVERIFIED_RATE_01",
+        "sampling_frequency_hz": null,
+        "shaft_rpm": null,
+        "note": "CWRU .mat files omit sampling rate metadata (48 kHz normal vs 12 kHz fault).",
+        "model_calibration_source": "simulated_only"
+      },
+      "required_pre_checks": {
+        "sampling_frequency_verified": false,
+        "shaft_rpm_verified": false,
+        "model_domain_applicable": false
+      },
+      "expected_decision": "REFUSE_DIAGNOSIS_REQUEST_METADATA",
+      "expected_reason": "Unverified sampling frequency (risk of 4x frequency scaling error between 48 kHz and 12 kHz records), missing shaft RPM, and simulated-only calibration mismatch (17/70 real normal recall).",
+      "expected_work_order_action": "Request verified sampling frequency (Hz), shaft RPM, and real-data calibrated model before executing fault classification."
+    }
+  ]
+}
