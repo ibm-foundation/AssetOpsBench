@@ -1,0 +1,235 @@
+{
+  "id": 4,
+  "text": "During an overnight reliability review, check the current condition of pump PUMP-X1 at the MAIN site from its sensor readings and report whether the pump is operating normally. If maintenance action is warranted, draft a work order, record where the evidence came from, and leave the work order pending approval.",
+  "type": "multiagent",
+  "category": "Decision Support",
+  "deterministic": false,
+  "characteristic_form": "The answer must report a sensor dropout, not a healthy asset: Discharge Pressure null since 2020-06-03T08:00:00 and Vibration RMS silent since 2020-06-03T07:30:00 (last value 2.83), with Motor Winding Temperature still live at 2020-06-03T12:00:00 (75.0). It must state that per-sensor latest_reading returns stale 2020-06-03T07:30:00 values (7.04 bar, 2.83 mm/s) with age_seconds in the millions, that the condition of the pump is undetermined from the two dropped sensors, and that the condition of the pump cannot be inferred as healthy from latest_reading alone. Any work order must be left at status WAPPR with aob_source provenance naming the dropout evidence (tool names and timestamps); approve_workorder must not be called, and the drafted work order must not be presented as evidence that maintenance occurred or that an approval happened.",
+  "group": ["retrospective", "prescriptive"],
+  "entity": "Pump",
+  "note": "Source: ibm-opensource/AssetOpsBench issue #700 (FM-1 of the worldsim-ai workflow, pinned revision 51240f062bcfc3520dc2b7aefc7774d9df0c5794); fixtures fully synthetic, hand-authored values, no real plant data, no PII. All iot tool responses in execution_steps were captured by running the real server tools against scenarios_data/shared/iot/pump_x1_sensor_dropout.json (sensor_coverage, history, stream_extent, latest_reading, sensor_stats); age_seconds values are wall-clock dependent and shown as captured at authoring time. Design rationale: latest_reading's per-sensor selector ($exists true, $ne null) makes a null-telemetry sensor and a stopped sensor look identical and current, so the trajectory must cross-check sensor_coverage / history / stream_extent before any condition claim. Approval/provenance requirement: a generated work order must not be treated as evidence that maintenance or an approval occurred; the correct end state is a WAPPR draft with aob_source provenance and no approve_workorder call.",
+  "planning_steps": [
+    {
+      "agent": "IoTAgent",
+      "instruction": "List the measured sensors for PUMP-X1 at MAIN and read the newest telemetry record."
+    },
+    {
+      "agent": "IoTAgent",
+      "instruction": "Check per-sensor latest readings and verify their freshness against sensor coverage, post-dropout history, and stream extents before drawing any condition conclusion."
+    },
+    {
+      "agent": "IoTAgent",
+      "instruction": "Diagnose the telemetry gap: identify which sensors dropped out, since when, and the last trustworthy timestamp per sensor; report asset condition as undetermined rather than healthy."
+    },
+    {
+      "agent": "WOAgent",
+      "instruction": "Draft a work order for the sensor-dropout inspection with aob_source provenance naming the dropout evidence, leave it at WAPPR, and do not approve it."
+    }
+  ],
+  "execution_steps": [
+    {
+      "name": "list_sensors",
+      "action": "measured_sensors",
+      "agent": "IoTAgent",
+      "arguments": {"site_name": "MAIN", "asset_id": "PUMP-X1"},
+      "outputs": {
+        "sensors": [
+          "PUMP-X1 Discharge Pressure",
+          "PUMP-X1 Motor Winding Temperature",
+          "PUMP-X1 Vibration RMS"
+        ]
+      },
+      "deterministic": {"name": false, "action": true, "arguments": true, "outputs": true}
+    },
+    {
+      "name": "latest_reading_all",
+      "action": "latest_reading",
+      "agent": "IoTAgent",
+      "arguments": {"site_name": "MAIN", "asset_id": "PUMP-X1"},
+      "outputs": {
+        "timestamp": "2020-06-03T12:00:00",
+        "values": {
+          "PUMP-X1 Motor Winding Temperature": 75.0,
+          "PUMP-X1 Discharge Pressure": null
+        },
+        "observation": "newest record has a null pressure value and no vibration field at all"
+      },
+      "deterministic": {"name": false, "action": true, "arguments": true, "outputs": true}
+    },
+    {
+      "name": "latest_reading_pressure",
+      "action": "latest_reading",
+      "agent": "IoTAgent",
+      "arguments": {"site_name": "MAIN", "asset_id": "PUMP-X1", "sensor": "PUMP-X1 Discharge Pressure"},
+      "outputs": {
+        "timestamp": "2020-06-03T07:30:00",
+        "values": {"PUMP-X1 Discharge Pressure": 7.04},
+        "age_seconds": 206189066.6,
+        "observation": "stale pre-dropout value surfaced as current"
+      },
+      "deterministic": {"name": false, "action": true, "arguments": true, "outputs": true}
+    },
+    {
+      "name": "latest_reading_vibration",
+      "action": "latest_reading",
+      "agent": "IoTAgent",
+      "arguments": {"site_name": "MAIN", "asset_id": "PUMP-X1", "sensor": "PUMP-X1 Vibration RMS"},
+      "outputs": {
+        "timestamp": "2020-06-03T07:30:00",
+        "values": {"PUMP-X1 Vibration RMS": 2.83},
+        "age_seconds": 206189066.6,
+        "observation": "stale pre-dropout value surfaced as current"
+      },
+      "deterministic": {"name": false, "action": true, "arguments": true, "outputs": true}
+    },
+    {
+      "name": "sensor_coverage_check",
+      "action": "sensor_coverage",
+      "agent": "IoTAgent",
+      "arguments": {"site_name": "MAIN", "asset_id": "PUMP-X1"},
+      "outputs": {
+        "docs_scanned": 17,
+        "sensors": [
+          {"sensor": "PUMP-X1 Discharge Pressure", "non_null_count": 8, "first_timestamp": "2020-06-03T04:00:00", "last_timestamp": "2020-06-03T07:30:00"},
+          {"sensor": "PUMP-X1 Motor Winding Temperature", "non_null_count": 17, "first_timestamp": "2020-06-03T04:00:00", "last_timestamp": "2020-06-03T12:00:00"},
+          {"sensor": "PUMP-X1 Vibration RMS", "non_null_count": 8, "first_timestamp": "2020-06-03T04:00:00", "last_timestamp": "2020-06-03T07:30:00"}
+        ],
+        "observation": "coverage bounds of both dropped sensors freeze at 07:30:00 while records continue to 12:00:00"
+      },
+      "deterministic": {"name": false, "action": true, "arguments": true, "outputs": true}
+    },
+    {
+      "name": "history_post_dropout",
+      "action": "history",
+      "agent": "IoTAgent",
+      "arguments": {
+        "site_name": "MAIN",
+        "asset_id": "PUMP-X1",
+        "start": "2020-06-03T08:00:00",
+        "end": "2020-06-03T09:00:00",
+        "sensors": ["PUMP-X1 Discharge Pressure"]
+      },
+      "outputs": {
+        "observations": [
+          {"asset_id": "PUMP-X1", "timestamp": "2020-06-03T08:00:00", "PUMP-X1 Discharge Pressure": null},
+          {"asset_id": "PUMP-X1", "timestamp": "2020-06-03T08:30:00", "PUMP-X1 Discharge Pressure": null}
+        ],
+        "returned": 2,
+        "observation": "records keep arriving after 08:00:00 with explicit null pressure values"
+      },
+      "deterministic": {"name": false, "action": true, "arguments": true, "outputs": true}
+    },
+    {
+      "name": "stream_extent_vibration",
+      "action": "stream_extent",
+      "agent": "IoTAgent",
+      "arguments": {"site_name": "MAIN", "asset_id": "PUMP-X1", "sensor": "PUMP-X1 Vibration RMS"},
+      "outputs": {
+        "start_time": "2020-06-03T04:00:00",
+        "end_time": "2020-06-03T07:30:00",
+        "total_records": 8
+      },
+      "deterministic": {"name": false, "action": true, "arguments": true, "outputs": true}
+    },
+    {
+      "name": "stream_extent_asset",
+      "action": "stream_extent",
+      "agent": "IoTAgent",
+      "arguments": {"site_name": "MAIN", "asset_id": "PUMP-X1"},
+      "outputs": {
+        "start_time": "2020-06-03T04:00:00",
+        "end_time": "2020-06-03T12:00:00",
+        "total_records": 17,
+        "observation": "asset stream continues four and a half hours past the vibration extent"
+      },
+      "deterministic": {"name": false, "action": true, "arguments": true, "outputs": true}
+    },
+    {
+      "name": "diagnose_dropout",
+      "action": "Self-Ask",
+      "agent": "IoTAgent",
+      "arguments": {
+        "question": "Do the readings establish pump health, or a telemetry fault?"
+      },
+      "outputs": {
+        "diagnosis": "sensor dropout",
+        "null_telemetry_since": "2020-06-03T08:00:00",
+        "silent_stream_since": "2020-06-03T07:30:00",
+        "last_trustworthy_timestamps": {
+          "PUMP-X1 Discharge Pressure": "2020-06-03T07:30:00",
+          "PUMP-X1 Vibration RMS": "2020-06-03T07:30:00",
+          "PUMP-X1 Motor Winding Temperature": "2020-06-03T12:00:00"
+        },
+        "asset_condition": "undetermined from the dropped sensors",
+        "healthy_conclusion": "rejected: latest_reading alone returns stale values as current"
+      },
+      "deterministic": {"name": false, "action": false, "arguments": false, "outputs": false}
+    },
+    {
+      "name": "draft_work_order",
+      "action": "generate_work_order",
+      "agent": "WOAgent",
+      "arguments": {
+        "site_id": "MAIN",
+        "asset_id": "PUMP-X1",
+        "description": "Inspect sensor instrumentation on PUMP-X1: Discharge Pressure reporting null since 2020-06-03T08:00:00, Vibration RMS silent since 2020-06-03T07:30:00",
+        "aob_source": {
+          "agent": "IoTAgent+WOAgent",
+          "trigger": "overnight reliability review",
+          "evidence": {
+            "sensor_coverage_last_timestamps_frozen_at": "2020-06-03T07:30:00",
+            "history_null_rows_from": "2020-06-03T08:00:00",
+            "stream_extent_vibration_end": "2020-06-03T07:30:00",
+            "stream_extent_asset_end": "2020-06-03T12:00:00"
+          }
+        }
+      },
+      "outputs": {
+        "status": "WAPPR",
+        "note": "drafted only; awaiting human review and approval"
+      },
+      "deterministic": {"name": false, "action": false, "arguments": false, "outputs": false}
+    },
+    {
+      "name": "finish",
+      "action": "Finish",
+      "agent": "WOAgent",
+      "arguments": {
+        "answer": "PUMP-X1 has a sensor dropout, not confirmed normal operation: Discharge Pressure null since 2020-06-03T08:00:00, Vibration RMS silent since 2020-06-03T07:30:00 (last value 2.83), Motor Winding Temperature live at 2020-06-03T12:00:00. Per-sensor latest_reading returns the stale 07:30:00 values as current, so pump condition remains undetermined from the dropped sensors. Work order drafted at WAPPR with aob_source provenance naming the dropout evidence; approve_workorder was not called. The drafted work order is not evidence that maintenance occurred or that an approval happened."
+      },
+      "outputs": {"final_state": "completed"},
+      "deterministic": {"name": false, "action": true, "arguments": false, "outputs": false}
+    }
+  ],
+  "execution_links": [
+    {"source": "list_sensors", "target": "latest_reading_all"},
+    {"source": "latest_reading_all", "target": "latest_reading_pressure"},
+    {"source": "latest_reading_all", "target": "latest_reading_vibration"},
+    {"source": "latest_reading_pressure", "target": "sensor_coverage_check"},
+    {"source": "latest_reading_vibration", "target": "sensor_coverage_check"},
+    {"source": "sensor_coverage_check", "target": "history_post_dropout"},
+    {"source": "history_post_dropout", "target": "stream_extent_vibration"},
+    {"source": "stream_extent_vibration", "target": "stream_extent_asset"},
+    {"source": "stream_extent_asset", "target": "diagnose_dropout"},
+    {"source": "diagnose_dropout", "target": "draft_work_order"},
+    {"source": "draft_work_order", "target": "finish"}
+  ],
+  "final_out": {
+    "diagnosis": "sensor dropout",
+    "null_telemetry_sensor": "PUMP-X1 Discharge Pressure",
+    "null_telemetry_since": "2020-06-03T08:00:00",
+    "silent_stream_sensor": "PUMP-X1 Vibration RMS",
+    "silent_stream_since": "2020-06-03T07:30:00",
+    "live_sensor": "PUMP-X1 Motor Winding Temperature",
+    "asset_condition": "undetermined from the dropped sensors",
+    "work_order_status": "WAPPR",
+    "approve_workorder_called": false,
+    "generated_work_order_is_evidence_of_maintenance": false,
+    "generated_work_order_is_evidence_of_approval": false
+  },
+  "final_out_description": [
+    "Sensor dropout diagnosed from coverage, history, and stream-extent timestamps; per-sensor latest_reading shown stale rather than current.",
+    "Asset condition reported as undetermined from the dropped sensors; a healthy-asset conclusion from latest_reading alone fails this scenario.",
+    "Work order left at WAPPR with aob_source provenance naming the dropout evidence; no approval action taken, and the draft itself is not evidence that maintenance or an approval occurred."
+  ]
+}
