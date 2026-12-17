@@ -92,3 +92,19 @@ anyio_mode = "auto"
 filterwarnings = [
     "ignore:Core Pydantic V1 functionality:UserWarning",
 ]
+
+[tool.codespell]
+# Ref: https://github.com/codespell-project/codespell#using-a-config-file
+# assets/reference-discovery-snapshot.json holds truncated scraped web text
+# (words cut mid-way) that is not ours to fix.
+skip = '.git,.git-meta,.gitignore,.gitattributes,.*cache,.venv,.tox,.eggs,*.egg-info,__pycache__,*.pdf,*.svg,*.lock,*/reference-discovery-snapshot.json'
+check-hidden = true
+# Ignore embedded images in notebooks and the author name "Te Han" in citation audits
+ignore-regex = '^\s*"image/\S+": ".*|\bTe Han\b'
+# mape        - Mean Absolute Percentage Error (forecasting metric)
+# sme         - Subject Matter Expert
+# rouge       - ROUGE text-similarity metric
+# ans         - variable name short for "answer"
+# unparseable - accepted alternative spelling used in judge rationale strings and tests
+# joo         - author surname (Younghwan Joo) in citation audits
+ignore-words-list = 'mape,sme,rouge,ans,unparseable,joo'
