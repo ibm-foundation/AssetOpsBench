@@ -53,7 +53,7 @@ class FakeCouch:
                 for op, arg in cond.items():
                     if op == "$in" and val not in arg:
                         return False
-                    if op == "$nin" and val in arg:
+                    if op == "$nin" and val in arg:  # codespell:ignore nin
                         return False
                     if op == "$gte" and not (val is not None and val >= arg):
                         return False

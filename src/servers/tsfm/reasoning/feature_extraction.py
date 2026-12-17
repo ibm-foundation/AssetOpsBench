@@ -2794,12 +2794,12 @@ def _revese_time_delay_embed(x, ts_len, order=1):
 
     Arguments:
 
-        X: a N x M metric (M is the same as the value of order)
+        X: a N x M matrix (M is the same as the value of order)
         ls_len:  the lenght of output time series
         order: number of columns generated from univariate time series (M=order)
 
     Output:
-        A time series with its values comes from the summary of the metrix element.
+        A time series with its values comes from the summary of the matrix element.
         For a time series element with order index as i (i = [0,...,ts_len-1]). It is the average of the
         matrix elements with its row index and column index sum together.
 
