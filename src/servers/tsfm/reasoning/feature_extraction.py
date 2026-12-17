@@ -2688,7 +2688,7 @@ def _time_delay_embed(x, order=3, delay=1):
     A univariate time delay embedding function.  Let ts_len as the length of the time series
 
     Arguments:
-        x -- a one-dimentional numpy array represented a one-dimentional time series, ordered following time
+        x -- a one-dimensional numpy array represented a one-dimensional time series, ordered following time
         order --- number of columns going to be generated (M=order)
         delay --- the shift of the time index to align into a same row.
 
@@ -2731,7 +2731,7 @@ def _multivariate_time_delay_embed(X, order=3, delay=1):
     Each column is a time series for a specific variable.   Each row are the variables harvested from same time
 
     Arguments:
-        x -- A two-dimentional numpy array (matrix of NxM) represented a multi-variate time series, ordered following the time delay
+        x -- A two-dimensional numpy array (matrix of NxM) represented a multi-variate time series, ordered following the time delay
             The number of row (N) is the length of time series
              The number of columns (M) is the number of variables.
         order --- number of columns going to be generated (M=order)
@@ -2848,7 +2848,7 @@ def _multivariate_reverse_time_delay_embed(X, ts_len, order):
 
     Arguments:
 
-        x: a N' x M' metric (M' is the same as the value of order multiplying the number of columns)
+        x: a N' x M' matrix (M' is the same as the value of order multiplying the number of columns)
         ls_len:  the length of output time series
         order: number of columns generated from univariate time series (M=order)
 
