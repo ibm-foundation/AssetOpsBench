@@ -2688,7 +2688,7 @@ def _time_delay_embed(x, order=3, delay=1):
     A univariate time delay embedding function.  Let ts_len as the length of the time series
 
     Arguments:
-        x -- a one-dimentional numpy array represnted a one-dimentional time series, ordered following time
+        x -- a one-dimentional numpy array represented a one-dimentional time series, ordered following time
         order --- number of columns going to be generated (M=order)
         delay --- the shift of the time index to align into a same row.
 
@@ -2697,7 +2697,7 @@ def _time_delay_embed(x, order=3, delay=1):
 
     Example:
 
-        Orginal time series:
+        Original time series:
             x = array([ 0.,  1.,  2.,  3.,  4., nan,  6.,  7.,  8.,  9.])
             ts_len = 10
             order = 4
@@ -2727,12 +2727,12 @@ def _time_delay_embed(x, order=3, delay=1):
 
 def _multivariate_time_delay_embed(X, order=3, delay=1):
     """
-    A multi-variate time delay embedding function, form a NxM dimentional matrix in form of numpy array.
+    A multi-variate time delay embedding function, form a NxM dimensional matrix in form of numpy array.
     Each column is a time series for a specific variable.   Each row are the variables harvested from same time
 
     Arguments:
-        x -- A two-dimentional numpy array (matrix of NxM) represnted a multi-variate time series, ordered following the time delay
-            The number of row (N) is the lenght of time series
+        x -- A two-dimentional numpy array (matrix of NxM) represented a multi-variate time series, ordered following the time delay
+            The number of row (N) is the length of time series
              The number of columns (M) is the number of variables.
         order --- number of columns going to be generated (M=order)
         delay --- the shift of the column from previous column (say [i, i + N]) is index the previous column
@@ -2751,7 +2751,7 @@ def _multivariate_time_delay_embed(X, order=3, delay=1):
 
     Example:
 
-        Orginal time series:
+        Original time series:
               X = array([[  0., 100.],
                     [  1., 101.],
                     [  2., 102.],
@@ -2795,7 +2795,7 @@ def _revese_time_delay_embed(x, ts_len, order=1):
     Arguments:
 
         X: a N x M matrix (M is the same as the value of order)
-        ls_len:  the lenght of output time series
+        ls_len:  the length of output time series
         order: number of columns generated from univariate time series (M=order)
 
     Output:
@@ -2848,8 +2848,8 @@ def _multivariate_reverse_time_delay_embed(X, ts_len, order):
 
     Arguments:
 
-        x: a N' x M' metric (M' is the same as the value of order multipling the number of columns)
-        ls_len:  the lenght of output time series
+        x: a N' x M' metric (M' is the same as the value of order multiplying the number of columns)
+        ls_len:  the length of output time series
         order: number of columns generated from univariate time series (M=order)
 
     Output:
@@ -3185,7 +3185,7 @@ def calculate_wavelet_features_for_band(list_values):
     """
     compute wavelet features for band.
     Parameters:
-        list_values (list, required): list of intergers
+        list_values (list, required): list of integers
     Return:
         list
     """
