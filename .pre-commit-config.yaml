@@ -33,3 +33,12 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+  - repo: https://github.com/codespell-project/codespell
+    # Configuration for codespell is in pyproject.toml
+    rev: v2.4.3
+    hooks:
+      - id: codespell
+        additional_dependencies:
+          - tomli; python_version<'3.11'
+        # Mirror the central skip pattern: pre-commit passes files explicitly.
+        exclude: '^assets/reference-discovery-snapshot\.json$'
