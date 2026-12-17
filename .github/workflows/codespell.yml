@@ -1,0 +1,29 @@
+# Codespell configuration is within pyproject.toml
+# codespell is installed via pip rather than the third-party
+# codespell-project/actions-codespell action so that this workflow runs under
+# the IBM org policy "Allow IBM, and select non-IBM, actions" (see
+# secret-scan.yml for the same approach).
+---
+name: Codespell
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  codespell:
+    name: Check for spelling errors
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install codespell
+        run: pip install codespell
+      - name: Codespell
+        run: codespell
