@@ -55,29 +55,38 @@ COUCHDB_PASSWORD = os.environ.get("COUCHDB_PASSWORD")
 IOT_DBNAME = os.environ.get("IOT_DBNAME", "iot")
 ASSET_DBNAME = os.environ.get("ASSET_DBNAME", "asset")
 
-try:
-    iot_db = couchdb3.Database(
-        IOT_DBNAME,
-        url=COUCHDB_URL,
-        user=COUCHDB_USERNAME,
-        password=COUCHDB_PASSWORD,
-    )
-    logger.info(f"Connected to IoT records database: {IOT_DBNAME}")
-except Exception as e:
-    logger.error(f"Failed to connect to IoT records database: {e}")
-    iot_db = None
 
-try:
-    asset_db = couchdb3.Database(
-        ASSET_DBNAME,
-        url=COUCHDB_URL,
-        user=COUCHDB_USERNAME,
-        password=COUCHDB_PASSWORD,
-    )
-    logger.info(f"Connected to asset registry database: {ASSET_DBNAME}")
-except Exception as e:
-    logger.error(f"Failed to connect to asset registry database: {e}")
-    asset_db = None
+def _connect(dbname: str, label: str) -> Optional[couchdb3.Database]:
+    """Open a CouchDB database, or return None when it cannot be reached.
+
+    Without COUCHDB_URL, couchdb3.Database raises inside __init__ and its __del__
+    then fails with an AttributeError on the half-built instance. Skipping
+    construction keeps the server startable for tool discovery; tools that need
+    the database return the data-unavailable error.
+    """
+    if not COUCHDB_URL:
+        logger.warning(
+            "COUCHDB_URL is not set; tools that need the %s database will "
+            "report the data as unavailable",
+            label,
+        )
+        return None
+    try:
+        db = couchdb3.Database(
+            dbname,
+            url=COUCHDB_URL,
+            user=COUCHDB_USERNAME,
+            password=COUCHDB_PASSWORD,
+        )
+        logger.info(f"Connected to {label} database: {dbname}")
+        return db
+    except Exception as e:
+        logger.error(f"Failed to connect to {label} database: {e}")
+        return None
+
+
+iot_db = _connect(IOT_DBNAME, "IoT records")
+asset_db = _connect(ASSET_DBNAME, "asset registry")
 
 mcp = FastMCP(
     "iot",
