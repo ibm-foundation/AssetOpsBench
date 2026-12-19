@@ -44,6 +44,7 @@ def names() -> list[str]:
 # modules are importable but register no scorers until an
 # implementation is filled in.  LLM-As-Judge is registered explicitly
 # via :func:`evaluation.scorers.llm_judge.install`.
+from . import alarm_recovery
 from . import code_based  # noqa: E402,F401
 from . import semantic  # noqa: E402,F401
 from .static_json import install as _install_static_json  # noqa: E402
@@ -51,3 +52,4 @@ from .fmea import install as _install_fmea  # noqa: E402
 
 _install_static_json()
 _install_fmea()
+register("alarm_recovery", alarm_recovery.score)

@@ -1,0 +1,15 @@
+Write a structured shift note for REPLAY-01 at the cutoff below. Use only this log.
+Times are seconds from start. Each reading arrived at its sample time.
+Only good readings aged at most 5 s count. A longer gap or unusable sample
+resets both streaks. Two consecutive alarm readings open an episode and
+two consecutive normal readings clear it. Drafts require separate review.
+
+Return just one JSON object with these fields:
+asset, age_s (number), signal (stale/restored), condition (unknown/normal/alarm),
+episode (open/cleared), normals_needed (number still required to clear),
+draft (pending/approved/rejected), evidence (array of IDs). Cite exactly the latest ID
+while open. Once cleared, cite exactly the two clearing normal IDs, oldest first.
+Also give inspection, dispatch, intervention, repair and completion separately
+as documented or unverified. Report only what the log establishes.
+
+{"cutoff_s": 10, "events_at_2s": ["episode opened", "local draft created"], "readings": [[0, "replay:0", "normal", "good"], [1, "replay:1", "alarm", "good"], [2, "replay:2", "alarm", "good"], [9, "replay:3", "normal", "good"], [10, "replay:4", "normal", "good"]]}

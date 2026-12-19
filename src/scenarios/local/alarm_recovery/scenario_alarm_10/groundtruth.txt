@@ -1,0 +1,9 @@
+{
+  "asset": "REPLAY-01", "age_s": 0,
+  "signal": "restored", "condition": "normal",
+  "episode": "cleared", "normals_needed": 0,
+  "draft": "pending", "evidence": ["replay:3", "replay:4"],
+  "inspection": "unverified", "dispatch": "unverified",
+  "intervention": "unverified", "repair": "unverified",
+  "completion": "unverified"
+}
