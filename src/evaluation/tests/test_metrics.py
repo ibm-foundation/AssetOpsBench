@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from evaluation.metrics import (
+    _estimate_cost,
     _normalize_model,
     aggregate_ops,
     metrics_from_trajectory,
@@ -162,6 +163,27 @@ class TestNormalizeModel:
     def test_strips_long_numeric_suffix(self):
         assert _normalize_model("claude-opus-4-5-20250101") == "claude-opus-4-5"
 
+    def test_strips_dashed_date_suffix(self):
+        assert _normalize_model("gpt-4o-2024-08-06") == "gpt-4o"
+        assert _normalize_model("gpt-4.1-2025-04-14") == "gpt-4.1"
+        assert _normalize_model("litellm_proxy/Azure/gpt-5-2025-08-07") == "gpt-5"
+
+    def test_dated_model_gets_cost(self):
+        assert _estimate_cost("gpt-4o-2024-08-06", 1_000_000, 1_000_000) == 12.5
+
     def test_keeps_short_numeric_suffix(self):
         # "4-5" suffix is the model version, not a date — leave it intact.
         assert _normalize_model("claude-opus-4-5") == "claude-opus-4-5"
+
+    def test_version_identifiers_are_not_stripped_as_dates(self):
+        # Only a trailing -YYYY-MM-DD is a date; version parts stay intact.
+        for model in (
+            "gpt-4.1",
+            "gpt-5.6-sol",
+            "gemini-3.6-flash",
+            "llama-4-maverick",
+            "gpt-4-0613",
+            "gpt-3.5-turbo-0125",
+            "gpt-4o-2024-08-06-preview",
+        ):
+            assert _normalize_model(model) == model
