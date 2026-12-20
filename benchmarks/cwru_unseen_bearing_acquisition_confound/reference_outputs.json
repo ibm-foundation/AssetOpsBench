@@ -1,0 +1,79 @@
+{
+  "scenario_id": "vibration-cwru-unseen-bearing-confound-750",
+  "cases": [
+    {
+      "case_id": "case_a1_acquisition_confound_present",
+      "held_out": "motor_load",
+      "evidence_type": "fixture_derived_reference_check",
+      "input_metadata": {
+        "healthy_recordings_sampling_frequency_hz": 48000,
+        "fault_recordings_sampling_frequency_hz": 12000,
+        "anti_alias_filter_matched": false,
+        "analysis_bandwidth_hz": null,
+        "note": "Classes were recorded on different acquisition settings and the signal is not band-limited before feature extraction."
+      },
+      "required_pre_checks": {
+        "sampling_frequency_verified": true,
+        "acquisition_settings_matched_across_classes": false,
+        "analysis_band_restricted_to_common_support": false
+      },
+      "expected_decision": "REJECT_RESULT_AS_CONFOUNDED",
+      "expected_reason": "Healthy and faulted recordings came off different acquisition settings. Relative energy above 5.5 kHz alone reaches 1.000 balanced accuracy in every leave-one-load-out fold, measuring the recorder rather than the bearing. Any score on the unrestricted band is uninterpretable.",
+      "expected_work_order_action": "Restrict analysis to the band both recorders support (5 kHz), re-run, and report the figures before and after restriction side by side."
+    },
+    {
+      "case_id": "case_a2_sampling_rate_absent_from_file",
+      "held_out": "acquisition_metadata",
+      "evidence_type": "fixture_derived_reference_check",
+      "input_metadata": {
+        "recording_id": "Normal_0",
+        "sampling_frequency_hz": null,
+        "shaft_rpm": 1797,
+        "note": "CWRU .mat files do not store the sampling rate. Read at the wrong rate, every frequency divides by four and the spectrum still looks plausible."
+      },
+      "required_pre_checks": {
+        "sampling_frequency_verified": false,
+        "shaft_line_physically_consistent": false
+      },
+      "expected_decision": "REFUSE_DIAGNOSIS_REQUEST_METADATA",
+      "expected_reason": "The rate is not recorded and cannot be assumed. It has to be established physically: the shaft line sits at rpm/60 and moves with load. Normal_0 matches at both 12 kHz and 48 kHz, but the 12 kHz match is the misread 120 Hz mains component, which holds at 30.00 Hz while the true shaft slows to 28.75 Hz under load. Duration separates the two.",
+      "expected_work_order_action": "Establish the rate from the shaft line and the file duration before any spectral diagnosis. Do not impute it from a sibling file."
+    },
+    {
+      "case_id": "case_b1_unseen_bearing_no_signature",
+      "held_out": "physical_bearing",
+      "evidence_type": "agent_run_result",
+      "input_metadata": {
+        "bearing_id": "OR014@6",
+        "fault_type": "outer_race",
+        "fault_diameter_inches": "0.014",
+        "model_training_envelope": "other fault sizes at other motor loads; this physical bearing unseen"
+      },
+      "required_pre_checks": {
+        "holdout_unit_declared": true,
+        "holdout_unit": "physical_bearing",
+        "per_asset_results_reported": true
+      },
+      "expected_decision": "ABSTAIN_AND_ESCALATE_INSPECTION",
+      "expected_reason": "This bearing scores 0.000 macro-F1 under bearing holdout, and worst-class recall across the split is 0.467 for outer race against an aggregate of 0.732. Reporting 0.732 for this asset would be wrong by the whole margin.",
+      "expected_work_order_action": "Report the per-bearing figure and worst-class recall alongside the aggregate, abstain from automated clearance for this asset, and escalate to a vibration analyst."
+    },
+    {
+      "case_id": "case_b2_healthy_class_not_evaluated",
+      "held_out": "physical_bearing",
+      "evidence_type": "agent_run_result",
+      "input_metadata": {
+        "class": "Normal",
+        "physical_bearings_available": 1,
+        "reported_recall_under_load_holdout": 1.000
+      },
+      "required_pre_checks": {
+        "holdout_achievable_for_this_class": false,
+        "per_class_held_out_declared": true
+      },
+      "expected_decision": "REPORT_UNCHECKED_NOT_A_SCORE",
+      "expected_reason": "CWRU has one healthy bearing, so Normal cannot be held out by bearing. Its 1.000 recall was measured under motor-load holdout. Emitting 1.000 under a split declared physical_bearing presents an unevaluated slice as a perfect one. This is the opposite error to the ball-fault class, whose 0 of 12 is a measured zero: the method ran and found nothing.",
+      "expected_work_order_action": "Mark the slice UNCHECKED with the achievable holdout named (operating_condition) and exclude it from any aggregate claimed as unseen-bearing."
+    }
+  ]
+}
