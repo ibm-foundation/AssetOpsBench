@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/branding/assetopsbench-icon.svg" alt="AssetOpsBench connected-asset and verification icon" width="80" height="80">
+
 # AssetOpsBench
 
 ### Build. Evaluate. Advance industrial AI agents.

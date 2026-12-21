@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="144" viewBox="0 0 720 144" role="img" aria-labelledby="title desc">
+<title id="title">AssetOpsBench</title>
+<desc id="desc">AssetOpsBench wordmark with a connected-asset and verification-check icon, for light backgrounds.</desc>
+<g transform="translate(0 8)">
+<rect x="4" y="4" width="120" height="120" rx="28" fill="#182338"/>
+<path d="M64 25 97 44V82L64 101 31 82V44Z" fill="none" stroke="#8C96FF" stroke-width="6" stroke-linejoin="round"/>
+<g fill="#43D9C1" stroke="#182338" stroke-width="3">
+  <circle cx="64" cy="25" r="8"/>
+  <circle cx="31" cy="82" r="8"/>
+  <circle cx="97" cy="82" r="8"/>
+</g>
+<path d="m47 63 13 13 24-27" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="154" y="94" font-family="Arial,Helvetica,sans-serif" font-size="64" font-weight="700" letter-spacing="-1" fill="#182338">AssetOps<tspan fill="#4141F5">Bench</tspan></text>
+</svg>
