@@ -1,0 +1,7 @@
+# Preinstalled agent runtime; scientific packages remain in the root lock.
+stirrup[litellm,mcp]==0.2.1
+litellm==1.100.4
+uv==0.13.4
+
+# Stirrup0.2.1 MCPToolProvider imports the pre-2.x streamable HTTP client.
+mcp==1.30.0

@@ -30,7 +30,7 @@ def _card(model_id, **over):
 
 
 def test_model_catalog_surface_present():
-    """The 15 model-catalog tools (4-18). Other groups may add to the surface alongside them."""
+    """Check that the server exposes the expected model catalog tools."""
     names = {t.name for t in asyncio.run(mcp.list_tools())}
     assert {"list_models", "search_models", "find_models", "describe_candidates",
             "describe_models", "count_models", "list_domains", "get_model_lineage",
@@ -38,7 +38,7 @@ def test_model_catalog_surface_present():
             "deprecate_model", "new_model_version", "resolve_model"} <= names
 
 
-# ---- discovery / read (tools 4-11) ----
+# ---- discovery / read ----
 def test_search_models():
     call("register_model", {"model": _card("srch_ttm", model_family="TinyTimeMixer",
                                            tags=["zero-shot"])})

@@ -1,16 +1,16 @@
-"""refs.py: file-pointer data I/O (IoT data is passed by reference, not inline).
+"""Read local series files and write TSFM results.
 
-IoT sensor data and every step output are file pointers (a path, file:// or s3:// URI to a
-CSV/Parquet), exactly like HuggingGPT chains tasks via resource files. The MCP tools carry small
-JSON (a data_ref), never the array; this layer loads a ref into the sktime-native container
-(pd.Series univariate / pd.DataFrame multivariate) and writes step outputs back to new file
-pointers so downstream steps can consume them.
+Input paths and file:// URIs must resolve under an allowed data root.
+Materialize paginated IoT observations as a file before calling these helpers.
+Outputs are CSV or JSON files under TSFM_WORKDIR.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
+import tempfile
 import uuid
 from typing import List, Optional
 
@@ -20,8 +20,28 @@ import pandas as pd
 WORKDIR = os.environ.get("TSFM_WORKDIR", "/tmp/tsfm_work")
 
 
+def _data_roots() -> List[str]:
+    """A nonempty TSFM_DATA_ROOTS replaces the defaults below (split on os.pathsep)."""
+    env = os.environ.get("TSFM_DATA_ROOTS")
+    roots = env.split(os.pathsep) if env else [
+        WORKDIR, tempfile.gettempdir(), "/tmp", "/workspace-share",
+        os.path.join(os.getcwd(), "artifacts", "output")]  # where agents save checkpoints
+    return [os.path.realpath(r) for r in roots if r]
+
+
 def _path(ref: str) -> str:
-    return ref[7:] if ref.startswith("file://") else ref
+    """Resolve symlinks before checking that the local path is inside a data root."""
+    if "://" in ref and not ref.startswith("file://"):
+        raise ValueError("only local file pointers are supported")
+    p = os.path.realpath(ref[7:] if ref.startswith("file://") else ref)
+    if not any(p == r or p.startswith(r + os.sep) for r in _data_roots()):
+        raise ValueError(f"file pointer is outside the allowed data directories: {ref}")
+    return p
+
+
+def _safe_name(name) -> str:
+    """Output file stem; plan step ids are agent-supplied, so strip path characters."""
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", str(name)).lstrip(".") or "result"
 
 
 def _ensure_workdir():
@@ -91,7 +111,7 @@ def load_series(
 def write_series(obj, *, name: str = "result") -> str:
     """Write a forecast/series/frame to a file pointer and return the ref."""
     _ensure_workdir()
-    p = os.path.join(WORKDIR, f"{name}_{uuid.uuid4().hex[:8]}.csv")
+    p = os.path.join(WORKDIR, f"{_safe_name(name)}_{uuid.uuid4().hex[:8]}.csv")
     (obj.to_frame() if isinstance(obj, pd.Series) else pd.DataFrame(obj)).to_csv(
         p, index=False
     )
@@ -100,7 +120,7 @@ def write_series(obj, *, name: str = "result") -> str:
 
 def write_json(obj: dict, *, name: str = "result") -> str:
     _ensure_workdir()
-    p = os.path.join(WORKDIR, f"{name}_{uuid.uuid4().hex[:8]}.json")
+    p = os.path.join(WORKDIR, f"{_safe_name(name)}_{uuid.uuid4().hex[:8]}.json")
     json.dump(obj, open(p, "w"), indent=2, default=str)
     return f"file://{p}"
 
@@ -108,7 +128,7 @@ def write_json(obj: dict, *, name: str = "result") -> str:
 def materialize_iot(
     series, *, asset_id: str = "asset", value_cols=None, freq: str = "h"
 ) -> str:
-    """Test helper: write an in-memory series/array to an IoT-style CSV file pointer."""
+    """Write a synthetic timestamped CSV for tests and return its local file URI."""
     _ensure_workdir()
     arr = np.asarray(series, float)
     if arr.ndim == 1:
@@ -124,6 +144,6 @@ def materialize_iot(
         df.insert(
             0, "timestamp", pd.date_range("2020-01-01", periods=len(arr), freq=freq)
         )
-    p = os.path.join(WORKDIR, f"iot_{asset_id}.csv")
+    p = os.path.join(WORKDIR, f"iot_{_safe_name(asset_id)}.csv")
     df.to_csv(p, index=False)
     return f"file://{p}"

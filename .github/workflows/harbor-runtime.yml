@@ -1,0 +1,65 @@
+name: Harbor runtime
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Runtime-only release scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/check_runtime_release.py --base "$BASE_SHA" --head "$HEAD_SHA"
+      - name: Install locked domain environment
+        run: |
+          python3 -m pip install uv==0.10.3
+          uv sync --locked --python 3.12
+      - name: Domain regressions
+        run: uv run pytest src/servers/wo/tests src/servers/iot/tests src/servers/utilities/tests src/servers/fmsr/tests src/servers/vibration/tests src/couchdb/tests -q -k 'not integration'
+      - name: Optional adapter regressions
+        env:
+          LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+        run: |
+          uv venv .venv-harbor --python 3.12
+          uv pip install --python .venv-harbor/bin/python -r runtime/requirements-host.txt -r agents/stirrup_agent/requirements.txt pytest==9.0.2
+          .venv-harbor/bin/python -m pytest agents/stirrup_agent -q
+      - name: Lightweight runtime build
+        run: docker build --pull --platform linux/amd64 -f runtime/base/Dockerfile -t assetopsbench/runtime:ci .
+      - name: Agent database isolation and MCP exchange
+        env:
+          AOB_RUNTIME_IMAGE: assetopsbench/runtime:ci
+        run: python3 scripts/check_mcp_isolation.py
+      - name: Clean wheel installation
+        run: |
+          uv build
+          uv venv .venv-wheel --python 3.12
+          uv pip install --python .venv-wheel/bin/python dist/*.whl
+          cd /tmp
+          "$GITHUB_WORKSPACE/.venv-wheel/bin/python" -c "import servers.http, couchdb.loader; from importlib.util import find_spec; assert find_spec('torch') is None; assert find_spec('stirrup') is None"
+
+  scientific-server:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build scientific dependency base
+        run: docker build --pull --platform linux/arm64 -t assetopsbench/runtime:tsfm runtime/tsfm
+      - name: Build scientific server layer
+        run: docker build -f runtime/tsfm/Dockerfile.server -t assetopsbench/server:tsfm .
+      - name: Offline MCP server startup and tool discovery
+        run: docker run --rm --network none assetopsbench/server:tsfm python /srv/check_server.py
+      - name: Full MCP isolation, scoped writes and customer file handoff
+        run: |
+          docker build -f runtime/base/Dockerfile -t assetopsbench/runtime:base .
+          docker build -f runtime/isolation/Dockerfile.customer -t assetopsbench/isolation-customer:check .
+          python3 scripts/check_mcp_isolation.py --full
+      - name: Offline scientific and planner regressions
+        run: |
+          docker build -f runtime/tsfm/Dockerfile.tests -t assetopsbench/runtime:scientific-tests runtime/tsfm
+          docker run --rm --network none -v "$PWD:/work" -w /work -e PYTHONPATH=/work/src:/work assetopsbench/runtime:scientific-tests pytest src/servers/tsfm/tests tests -q -k 'not integration'

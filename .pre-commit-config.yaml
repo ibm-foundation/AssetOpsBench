@@ -1,9 +1,11 @@
 # Pre-commit hooks. Install once per clone:  pre-commit install
 # Run against all files:  pre-commit run --all-files
 #
-#   - gitleaks         : secret scanning (regex + entropy)
-#   - detect-secrets   : IBM-maintained, baseline-driven secret scanning
-#   - block-couchdb-data : blocks new data files under src/couchdb/ (local hook)
+#   - gitleaks scans for secrets using patterns and entropy.
+#   - detect-secrets scans against .secrets.baseline.
+#   - block-couchdb-data checks staged source and task data additions.
+#   - check-env-templates checks staged environment files.
+#   - check-runtime-release enforces the runtime-only release scope.
 
 repos:
   - repo: https://github.com/gitleaks/gitleaks
@@ -20,9 +22,9 @@ repos:
   - repo: local
     hooks:
       - id: block-couchdb-data
-        name: Block unapproved data files in src/couchdb
-        entry: scripts/check_couchdb_data.sh
-        language: script
+        name: Block unapproved source/task data files
+        entry: python3 scripts/check_task_data.py
+        language: system
         pass_filenames: false
         always_run: true
 
@@ -30,6 +32,13 @@ repos:
       - id: check-env-templates
         name: Block values in committed .env templates
         entry: python3 scripts/check_env_templates.py
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: check-runtime-release
+        name: Block task/data/research changes in runtime-only release
+        entry: python3 scripts/check_runtime_release.py
         language: system
         pass_filenames: false
         always_run: true

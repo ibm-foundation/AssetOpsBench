@@ -1,3 +1,5 @@
+> Historical public design reference: examples, task formats and scoring proposals below belong to their original release. For current execution and verification, use the [Harbor guide](../harbor-runtime.md) and [task verification guide](../harbor-runtime.md#task-verification); this page does not configure the current runtime.
+
 # Industrial Asset Management: Utterance Design Case Study (Coming from AssetOpsBench)
 
 ## Overview
@@ -285,7 +287,7 @@ This section shows how the generic categories from the [main guideline](utteranc
 
 ## Utterance Schema for Industrial Asset Management
 
-The original ALM dataset (`docs/alm/alm_utterance.json`) contains 152 utterances with 6 base fields. This guideline recommends adding 3 additional fields for better organization and metadata tracking.
+The original ALM dataset contains 152 utterances with 6 base fields. This guideline recommends adding 3 additional fields for better organization and metadata tracking.
 
 
 
@@ -321,7 +323,7 @@ Each utterance should follow this enhanced schema with 9 required fields in this
 9. **note** (string): A flexible field for any information useful to explain or contextualize the utterance, including source, owner/contributor, omitted details, design rationale, implementation notes, or any other relevant metadata
 
 **Important Notes**:
-- **Original ALM Data**: The base dataset in `docs/alm/alm_utterance.json` contains only fields 1-6. Only one utterance (id 409) has a `note` field in the original data.
+- The original dataset uses fields 1–6. Utterance 409 also includes a `note`.
 - **Recommended Enhancements**: Fields 7-9 (group, entity, note) are proposed additions for better organization, filtering, and metadata tracking.
 - **Migration Path**: When adopting this guideline, existing utterances can be enhanced by adding the three recommended fields.
 - **Flexibility**: The `note` field is intentionally flexible to accommodate diverse documentation needs.
@@ -516,5 +518,3 @@ This case study can serve as a template for other domains, showing both the succ
 ## References
 
 - [Main Utterance Design Guideline](utterance_design_guideline.md)
-- Background materials: `background/all_utterance.jsonl`
-- Domain abstraction patterns: `background/asset_agnostic_utterances.docx`

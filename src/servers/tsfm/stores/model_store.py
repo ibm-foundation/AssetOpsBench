@@ -2,7 +2,7 @@
 
 Pointer index: weights live at artifact_path / hf_repo / remote_endpoint / model_checkpoint
 (toolkit); the catalog points at them. Capabilities:
-  read    : get / list / find_models (explainable ranking) / search / get_lineage
+  read    : get / list / find_models (catalog order) / search / get_lineage
   write   : register (schema-validated) / update / deprecate / new_version / register_finetuned
 """
 
@@ -94,10 +94,7 @@ def find_models(
     top_k: int = 5,
     explain: bool = False,
 ):
-    """Filter by task + structured constraints and return the first top_k in CATALOG ORDER (no
-    ranking). Filters: domain (exact), min_context_length / prediction_length (models lacking that
-    field are excluded). explain=True attaches a `_filter` note. Use hf_stats / gift_status to
-    judge quality/popularity yourself."""
+    """Return up to top_k matching cards in catalog order, with optional filter details."""
     cands = list_models(
         store, task_id=task_id, domain=domain, modality=modality, usage_mode=usage_mode
     )
@@ -145,10 +142,7 @@ def search(
 def describe_candidates(
     store, task_id: str, *, top_k: int = 5, domain: str = None
 ) -> list:
-    """HuggingGPT-style model selection surface: return the first top_k candidate cards for a task
-    (catalog order, no ranking) as compact records, the '{{Candidate Models}}' the agent reasons
-    over. Use hf_stats / gift_status to judge popularity/quality. Trims tokens for the shortlist.
-    """
+    """Return compact summaries of the first top_k matching catalog entries."""
     cands = list_models(store, task_id=task_id, domain=domain)
     out = []
     for m in cands[:top_k]:   # catalog order, no ranking

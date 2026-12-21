@@ -1,14 +1,13 @@
-"""Execute and validate stored EFE-style feature transforms.
+"""Feature-card execution is disabled.
 
-Feature cards carry code defining a `Transformation` with `fit` and `transform`, plus optional
-`inverse_transform` for invertible transforms. Before registration/use, the runner checks required
-entry points, no in-place mutation, schema consistency, and invertible round trips when declared.
+The registration and validation paths both reach load_program, which rejects
+stored source before it can be loaded or run.
 """
 
 from __future__ import annotations
 
 import copy
-from typing import Any, Dict, Optional
+from typing import Optional
 
 
 class FeatureValidationError(Exception):
@@ -16,24 +15,8 @@ class FeatureValidationError(Exception):
 
 
 def load_program(code: str, class_name: str = "Transformation"):
-    """Exec a stored program string and return its Transformation class.
-
-    NOTE: executes code. In the benchmark/agent setting run this in a sandbox
-    (restricted globals, subprocess, or container). Here we exec in a fresh namespace
-    with a minimal import surface, matching how EFE executes candidate programs.
-    """
-    ns: Dict[str, Any] = {}
-    try:
-        exec(code, ns)  # noqa: S102 - intentional; sandbox in production
-    except Exception as e:
-        raise FeatureValidationError(f"program failed to import: {e}")
-    cls = ns.get(class_name)
-    if cls is None:
-        raise FeatureValidationError(f"no class '{class_name}' defined")
-    for m in ("fit", "transform"):
-        if not callable(getattr(cls, m, None)):
-            raise FeatureValidationError(f"missing required method '{m}'")
-    return cls
+    """Reject feature-card source without executing it."""
+    raise FeatureValidationError("executing feature-card code is disabled in the TSFM server")
 
 
 def _no_inplace(before, after) -> bool:
@@ -42,12 +25,7 @@ def _no_inplace(before, after) -> bool:
 
 
 def validate_and_run(doc: dict, X_fit, X_in, metadata: Optional[dict] = None) -> dict:
-    """Load the program in `doc['code']`, fit on X_fit, transform X_in.
-
-    Returns {output, state, invertible_ok, checks}. Mirrors EFE's evaluator: it does the
-    structural checks and (for invertible programs) verifies a round-trip, returning a
-    feedback dict the caller (or an LLM evolver) can act on.
-    """
+    """Raise FeatureValidationError at program loading, before fit or transform."""
     checks = {"entry_points": False, "no_inplace": False, "invertible_ok": None}
     cls = load_program(doc["code"], doc.get("class_name", "Transformation"))
     checks["entry_points"] = True

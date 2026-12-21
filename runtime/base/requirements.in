@@ -1,0 +1,11 @@
+mcp==1.30.0
+pydantic==2.12.5
+python-dotenv==1.2.2
+requests==2.33.0
+pandas==2.3.3
+httpx==0.28.1
+
+couchdb3==2.0.2
+numpy==2.3.5
+scipy==1.17.1
+PyYAML==6.0.3

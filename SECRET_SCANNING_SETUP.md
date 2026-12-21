@@ -1,93 +1,39 @@
-# Blocking Secrets in IBM/AssetOpsBench — Setup Guide
+# Secret scanning
 
-A layered ("defense in depth") setup so sensitive values (API keys, tokens,
-passwords, private keys) are caught at three points: the developer's machine,
-the CI pipeline, and GitHub's own push gateway.
+The repository keeps secret scanning alongside its runtime/data release guards. Existing organization-managed hooks and policies remain authoritative; this guide does not install, replace or disable them.
 
-## File placement
+## Repository configuration
 
-| File in this folder        | Put it at repo path             |
-|----------------------------|---------------------------------|
-| `pre-commit-config.yaml`   | `.pre-commit-config.yaml` (rename) |
-| `.gitleaks.toml`           | `.gitleaks.toml`                |
-| `secret-scan.yml`          | `.github/workflows/secret-scan.yml` |
+| File | Purpose |
+| --- | --- |
+| `.pre-commit-config.yaml` | Local Gitleaks/detect-secrets plus data/environment guards |
+| `.gitleaks.toml`, `.gitleaksignore` | Existing reviewed Gitleaks configuration and fingerprints |
+| `.secrets.baseline` | Existing reviewed detect-secrets baseline |
+| `.github/workflows/secret-scan.yml` | Public CI secret scans |
+| `scripts/check_env_templates.py` | Checks staged environment templates |
+| `scripts/check_task_data.py` | Checks added data under `src/couchdb/`, `tasks/`, `examples/` and `runtime/` against `src/couchdb/.allowed_datafiles` |
+| `scripts/check_runtime_release.py` | Rejects task/data/research changes in this runtime-only release |
 
----
+The files are already at their repository paths; no copy/rename setup is needed. Use a development environment with the required tools and follow your organization's local-hook installation process. Where pre-commit is already configured:
 
-## Layer 1 — Local pre-commit hook (catches secrets before a commit exists)
-
-```bash
-# one-time, per contributor
-pip install pre-commit detect-secrets
-
-# generate the baseline of currently-known/allowed values
-detect-secrets scan > .secrets.baseline
-
-# install the git hook into this clone
-pre-commit install
-
-# (optional) test against the whole repo right now
+```sh
 pre-commit run --all-files
 ```
 
-After this, every `git commit` runs gitleaks + detect-secrets on staged changes
-and aborts the commit if a secret is found. Commit `.pre-commit-config.yaml`,
-`.gitleaks.toml`, and `.secrets.baseline` to the repo so the whole team shares
-the config. 
+For the staged runtime change:
 
----
+```sh
+python scripts/check_env_templates.py
+python scripts/check_task_data.py
+python scripts/check_runtime_release.py
+```
 
-## Layer 2 — GitHub Actions CI check (server-side, blocks PR merges)
+All three checks use the Git index by default. CI passes explicit base and head revisions to the data and release checks. An allowlisted file must still pass the separate runtime release check. See [runtime verification](docs/harbor-runtime.md#verify-the-runtime) for tests and [agent isolation](docs/harbor-runtime.md#isolate-the-agent-from-couchdb) for credential scoping.
 
-`secret-scan.yml` runs gitleaks **and** TruffleHog on every push and pull
-request, plus a weekly full-history sweep. Nothing to install — just commit the
-workflow file. To make it enforce merges:
+## Findings and false positives
 
-1. Repo **Settings → Branches → Add branch protection rule** for `main`.
-2. Enable **Require status checks to pass before merging**.
-3. Select the **Gitleaks** and **TruffleHog** checks.
+Keep actual credentials outside Git and task image builds. If a scanner reports a value, determine whether it is a credential, a public identifier or synthetic metadata without copying its contents into logs or issue text. A genuine exposed credential needs removal and rotation through the owning service's process.
 
-Now a PR that introduces a secret cannot be merged until it's removed.
+For a verified false positive, use the scanner's supported, narrowly scoped review/ignore mechanism and rerun the normal scanner. Do not regenerate a baseline, exclude a whole file/type, replace managed hooks or disable scanning simply to make a push pass. Existing baseline/ignore files are not permission to commit real credentials. Organization-specific controls and support channels belong to the managed tooling, not new repository bypass scripts.
 
----
-
-## Layer 3 — GitHub native Secret Scanning + Push Protection (no code)
-
-This is GitHub's built-in gateway that rejects a `git push` the moment it
-detects a recognized secret pattern.
-
-1. Go to the repo on GitHub → **Settings → Code security and analysis**
-   (org-level admins may set this for all repos under the IBM org).
-2. Enable **Secret scanning**.
-3. Enable **Push protection**.
-
-For private/internal repos this requires GitHub Advanced Security; public repos
-get secret scanning for free. Because IBM/AssetOpsBench is public, enable it
-directly — it's the strongest single control and takes ~30 seconds.
-
----
-
-## If a secret was already committed (important)
-
-Rotating the secret is mandatory — scrubbing git history is not enough on its
-own, because clones and forks may already have it.
-
-1. **Revoke/rotate the leaked credential at its source immediately** (e.g.
-   regenerate the API key in the provider's dashboard). Assume it's compromised.
-2. Remove it from history with `git filter-repo` (preferred) or the BFG:
-   ```bash
-   pip install git-filter-repo
-   git filter-repo --replace-text <(echo 'THE_LEAKED_VALUE==>***REMOVED***')
-   git push --force --all
-   ```
-3. Tell collaborators to re-clone, since history was rewritten.
-
----
-
-## Quick recap
-
-- Layer 1 stops most leaks at the keyboard (opt-in, bypassable).
-- Layer 2 enforces scanning in CI and blocks merges (can't be skipped).
-- Layer 3 is GitHub blocking the push itself (strongest, zero-maintenance).
-
-Enable all three for full coverage.
+CI results and branch review requirements remain separate merge gates. No task data or credential values are supplied by this guide.

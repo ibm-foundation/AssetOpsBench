@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Blocks committing NEW data files under src/couchdb/ (any subfolder) unless
 # their path is listed in src/couchdb/.allowed_datafiles.
-# Used both as a pre-commit hook (staged files) and is safe to run manually.
+# Manual CouchDB-only check. Pre-commit and CI use check_task_data.py for all guarded paths.
 set -euo pipefail
 
 EXT='\.(csv|tsv|json|jsonl|ndjson|parquet|xls|xlsx|feather|h5|hdf5|pkl|pickle|npy|npz|db|sqlite|sqlite3|avro|orc)$'

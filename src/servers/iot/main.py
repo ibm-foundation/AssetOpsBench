@@ -256,6 +256,7 @@ def asset_detail(site_name: str, asset_id: str) -> Union[AssetDetail, ErrorResul
 
     Includes identity, description, type, status, location, installation date,
     vintage, and installed-sensor count. Use `installed_sensors()` for names.
+    The message also reports available engineering geometry and sampling metadata.
 
     Args:
         site_name: Exact site id to query, such as `MAIN`. Use `sites()` to
@@ -286,6 +287,9 @@ def asset_detail(site_name: str, asset_id: str) -> Union[AssetDetail, ErrorResul
                 "installdate",
                 "vintage",
                 "sensors",
+                "pinion_teeth", "gear_teeth", "sampling_rate_hz", "shaft_speed_hz",
+                "n_rolling_elements", "ball_diameter_m", "pitch_diameter_m",
+                "contact_angle_deg", "structural_resonance_hz",
             ],
             limit=1,
         )
@@ -308,6 +312,15 @@ def asset_detail(site_name: str, asset_id: str) -> Union[AssetDetail, ErrorResul
         if location:
             parts.append(f" at {location}")
         parts.append(f" with {n_installed_sensors} installed sensors.")
+
+        extra = {key: value for key, value in doc.items() if key not in {
+            "assetnum", "description", "assettype", "status", "location",
+            "installdate", "vintage", "sensors",
+        }}
+        if extra:
+            parts.append(" Registry also records " + ", ".join(
+                f"{key}={value}" for key, value in sorted(extra.items())
+            ) + ".")
 
         return AssetDetail(
             site_name=site_name,

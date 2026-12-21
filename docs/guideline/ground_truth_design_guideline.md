@@ -1,3 +1,5 @@
+> Historical public design reference: examples, task formats and scoring proposals below belong to their original release. For current execution and verification, use the [Harbor guide](../harbor-runtime.md) and [task verification guide](../harbor-runtime.md#task-verification); this page does not configure the current runtime.
+
 # Ground Truth Creation Best Practice 
 
 ## Overview

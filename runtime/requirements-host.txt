@@ -1,0 +1,2 @@
+# Pinned native CLI and optional custom-agent adapter host.
+harbor==0.25.0

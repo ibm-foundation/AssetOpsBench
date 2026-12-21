@@ -1,20 +1,14 @@
-"""Entry point: load a scenario's data into CouchDB — or the default when none is given.
+"""Load a manifest into a disposable CouchDB instance.
 
-The scenario id maps directly to a manifest file: scenarios_data/scenario_<id>.json.
-No scenarios .jsonl lookup is needed — if that file exists it's used, otherwise the
-default manifest (scenarios_data/default.json) is loaded.
+    python -m couchdb.init_data 1   # scenarios_data/scenario_1/manifest.json
+    python -m couchdb.init_data     # scenarios_data/default/manifest.json
 
-Each manifest key becomes a database of the same name, loaded by the generic loader
-(loader.py); how each is parsed/keyed/indexed comes from collections.json.
+An explicit ID selects the scenario folder, then the legacy flat file
+``scenario_<id>.json``. Unknown IDs raise FileNotFoundError before a load or
+reset. Only an omitted ID selects the default manifest.
 
-    python -m couchdb.init_data 1       # load scenarios_data/scenario_1.json
-    python -m couchdb.init_data         # no scenario → default manifest
-
-    from couchdb.init_data import init_data
-    init_data(1)      # scenario 1
-    init_data()       # default
-
-Databases are rebuilt from scratch each call.
+Each key names a database. By default the loader rebuilds only collections
+with input documents. See ``--help`` for reuse and reset options.
 """
 
 import argparse
@@ -47,7 +41,7 @@ DEFAULT_MANIFEST_FILE = os.environ.get(
 # Scenario → manifest (filename convention, no scenarios .jsonl needed)
 # --------------------------------------------------------------------------- #
 def _load_default_manifest() -> tuple:
-    """Return (manifest, base_dir) for the default manifest (scenarios_data/default/manifest.json)."""
+    """Return the configured default manifest and its directory."""
     if not os.path.isfile(DEFAULT_MANIFEST_FILE):
         raise FileNotFoundError(
             f"default manifest not found: {DEFAULT_MANIFEST_FILE}. "
@@ -134,9 +128,9 @@ def init_data(
 ) -> dict:
     """Load a scenario's data (or the default) into CouchDB. Returns {collection: (db, n)}.
 
-    Resolves the manifest first, so an unknown ``scenario_id`` raises FileNotFoundError
-    before anything is dropped. ``reset_first=True`` then drops databases so collections
-    absent from the manifest are left empty rather than carrying over.
+    Resolve the manifest before any writes. With ``reset_first=True``, reset all user
+    databases or just the default manifest's databases if ``managed_only=True``.
+    ``force`` independently controls whether to rebuild collections during the load.
     """
     manifest, base_dir = _resolve_manifest(
         scenario_id
@@ -163,23 +157,23 @@ def main() -> None:
         "scenario",
         nargs="?",
         default=None,
-        help="Scenario id → scenarios_data/scenario_<id>.json (omit for default).",
+        help="Load scenario_<id>/manifest.json or legacy scenario_<id>.json. Omit for the default manifest.",
     )
     p.add_argument(
-        "--reuse", action="store_true", help="Reuse instead of reloading from scratch."
+        "--reuse", action="store_true", help="Load documents without first recreating each target database."
     )
     p.add_argument(
         "--reset",
         action="store_true",
-        help="Drop databases first, then load (clean start).",
+        help="Drop all non-system databases before loading, unless restricted by --managed-only.",
     )
     p.add_argument(
-        "--reset-only", action="store_true", help="Drop databases and exit (no load)."
+        "--reset-only", action="store_true", help="Drop all non-system databases and exit, unless restricted by --managed-only."
     )
     p.add_argument(
         "--managed-only",
         action="store_true",
-        help="With --reset/--reset-only: drop only the default-manifest collections.",
+        help="Limit the reset step to databases named in the default manifest.",
     )
     a = p.parse_args()
 

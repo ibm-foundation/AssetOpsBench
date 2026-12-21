@@ -1,7 +1,4 @@
-"""dataquality.py: time-series data-quality helpers (NaN removal, continuous-segment
-segmentation, quality summary). Pure pandas/numpy, no ML deps; the layer-native port of
-legacy/dataquality.py, used by the sktime forecasting/AD migration (Phase 2+).
-"""
+"""Summarize missing values, clean time series and identify continuous segments."""
 
 from __future__ import annotations
 

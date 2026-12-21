@@ -1,3 +1,5 @@
+> Historical public design reference: examples, task formats and scoring proposals below belong to their original release. For current execution and verification, use the [Harbor guide](../harbor-runtime.md) and [task verification guide](../harbor-runtime.md#task-verification); this page does not configure the current runtime.
+
 # Case Study: Wind Turbine Operations
 
 ## Overview
@@ -418,10 +420,7 @@ Teams can:
 
 ## 11. Dataset Access
 
-**JSON Dataset**: `wind_turbine_utterances.json`  
-**Location**: Same directory as this document  
-**Format**: JSON array with 30 objects  
-**Schema Version**: 9-field schema (6 base + 3 enhanced)
+The 30 utterances are available as a [JSON array](wind_turbine/wind_turbine_utterances.json) or [JSON Lines](wind_turbine/wind_turbine_utterances.jsonl). Both files use the same nine fields (six base and three enhanced).
 
 **Quick Statistics**:
 - Total Utterances: 30

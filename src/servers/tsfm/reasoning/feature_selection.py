@@ -5,14 +5,9 @@ Prediction" (IEEE BigData'20). FLOps takes a library of feature extractors, SCOR
 the given input data, RANKS them against a Reference Feature, and FILTERS with a
 Critical-Difference threshold — yielding a feature set tailored to *this* dataset+task.
 
-This is the **selection / learning** layer of the feature store, complementing:
-  - AnomalyKiTS Operators  = the extractors/transforms themselves,
-  - EFE                    = generating/evolving new transforms,
-  - FLOps (here)           = scoring + ranking + filtering which ones to use.
-
-Faithful FLOps-lite (numpy only): tabulate with a look-back window, score each extractor by
-|corr| with the target (a stand-in for the paper's multi-config performance score), rank,
-then keep extractors that beat the Reference Feature by a Critical-Difference margin.
+The default scorers measure correlation, F-test statistics, mutual information
+and model importance. Each optional scorer falls back to correlation on failure.
+Selection compares normalized mean ranks against the reference plus cd_margin.
 """
 
 from __future__ import annotations

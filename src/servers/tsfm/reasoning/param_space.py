@@ -1,28 +1,20 @@
-"""param_space.py: per-model parameter schema + reasoning + validation.
+"""Inspect estimator parameters and check recipe blocks against curated hints.
 
-Every model has its own parameters whose VALUES must be reasoned (context_length, sp,
-n_neighbors, n_clusters, strategy, …). A card therefore exposes a parameter schema:
-  - auto-introspected from the sktime class (names, defaults, types, example sets), plus
-  - curated `param_hints` per parameter: a one-line description, what data evidence it
-    `depends_on`, a `suggest` rule, and an allowed `range`/`choices`.
-
-The agent reads the schema + `profile_series` evidence, REASONS a value for each parameter,
-and fills the recipe's `params`. Recipe-block params (finetune / anomaly) are validated against
-these hints via validate_block; invalid estimator constructor params are rejected by sktime at
-build time; the scorer grades the rest.
+Constructor introspection provides names, defaults, types and example configurations.
+The recipe engine records finetune and anomaly block checks in the run's block audit.
 """
 
 from __future__ import annotations
 
-import importlib
 import inspect
 from typing import Dict, Optional
 
 
 def introspect(sktime_class: str) -> dict:
     """Constructor params (name → default/required/type) + sktime example param sets."""
-    module, cls = sktime_class.rsplit(".", 1)
-    Est = getattr(importlib.import_module(module), cls)
+    from ..substrate.resolver import _import_target
+
+    Est = _import_target(sktime_class)
     sig = inspect.signature(Est.__init__)
     _empty = inspect.Parameter.empty
     params: Dict[str, dict] = {}
@@ -110,10 +102,7 @@ DEFAULT_HINTS = {
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Recipe-block hints: for the run-time algorithm choices that aren't constructor
-# params of a single estimator: finetune (training_config) and anomaly (conformal AD).
-# These mirror the legacy TTM `_ttm_main_config` and the conformal-AD wrapper knobs, made
-# explicit + agent-reasoned. The recipe carries only overrides; defaults fill the rest.
+# Hints for the finetune and anomaly blocks in a recipe.
 # ─────────────────────────────────────────────────────────────────────────────
 FINETUNE_HINTS = {
     "n_finetune": {

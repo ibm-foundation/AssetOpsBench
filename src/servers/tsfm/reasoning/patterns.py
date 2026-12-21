@@ -1,8 +1,7 @@
 """Pattern-evidence engine for grouped time-series shape descriptions.
 
-The server describes robust-z, reference-free signal shape as evidence only; it never names a
-fault. It supports grouped channels, single-phase state labels, and output that can later grow to
-changepoint phases and bivariate relations.
+The server groups channels, detects change points and describes each group's
+state and pairwise relationships within each phase. It does not assign fault labels.
 """
 
 from __future__ import annotations
@@ -274,7 +273,7 @@ def _phrase(s: dict) -> str:
     )
 
 
-# --- P2: bivariate relation between two group signals -------------------------
+# --- Bivariate relation between two group signals -------------------------
 _REL_CORR = 0.5  # |corr| for a real association
 _REL_LAG_GAIN = 0.1  # lagged corr must beat lag-0 by this to call it lead-lag
 
@@ -335,7 +334,7 @@ def relate_pair(
     return {"type": "INDEPENDENT", **base}
 
 
-# --- P3: changepoint segmentation (conservative CUSUM) ------------------------
+# --- Changepoint segmentation (conservative CUSUM) ------------------------
 def _cusum_cps(x: np.ndarray, min_seg: int, shift: float, depth: int = 0) -> List[int]:
     """Recursive single-CUSUM changepoints: split where the mean shifts by >= `shift` robust
     units and both sides are >= min_seg. Conservative - gradual drifts yield no split.
@@ -389,8 +388,10 @@ def describe_series(
     group_rules=None,
     segment_phases: bool = True,
 ) -> dict:
-    """P1 evidence: label each channel-group's whole-series state+rate, render a shape-only NL
-    summary. Single-phase; the dict nests under one phase for forward-compat.
+    """Summarize group states and relationships over half-open sample spans.
+
+    Set segment_phases=False to treat the whole series as a single span.
+    Spans shorter than four samples are omitted.
 
     Generic by default: with no `groups`/`group_rules`, every channel is its own group (works for
     any signals, any count, any names). Pass `groups={group:[channels]}` for explicit grouping, or

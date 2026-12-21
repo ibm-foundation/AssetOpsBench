@@ -1,14 +1,9 @@
-"""Feature store: transforms (EFE) + extractor catalog cards on the core Store.
+"""Store catalog metadata for transforms and scalar extractors.
 
-Two entry kinds in one catalog:
-  - kind="transform": EFE-style fit/transform/inverse programs stored as code (validated +
-    EFE validity-gated on register).
-  - kind="extractor": scalar extractor cards. The executable registry is intentionally outside
-    this store-only module; the catalog indexes metadata for browse/search.
-
-Capabilities:
-  read    : get / find_features / list_extractors / search / get_lineage
-  write   : register_feature (validated+gated) / update / deprecate / new_version
+Catalog reads, metadata updates and deprecation operate on stored documents.
+Registration and versioning require transform validation, which cannot run
+while feature-card execution is disabled. Built-in extractors are independent
+of the stored code.
 """
 
 from __future__ import annotations
@@ -134,8 +129,7 @@ def get_lineage(store, feature_id: str) -> dict:
 # write (transforms)
 # --------------------------------------------------------------------------- #
 def register_feature(store, feature: dict, *, overwrite: bool = False) -> dict:
-    """Schema-validate, then run the EFE validity gate (entry points / no-inplace /
-    invertibility) before accepting."""
+    """Check the schema, then reject the card at the disabled execution step."""
     doc = schemas.validate_feature(feature)
     from ..engine import feature_runner as fr
     import numpy as np
@@ -176,7 +170,7 @@ def new_version(
     old = get_feature(store, feature_id)
     if not old:
         raise ValueError(f"no feature {feature_id}")
-    if old.get("kind") != "transform":  # <-- add this guard
+    if old.get("kind") != "transform":
         raise ValueError(
             f"only transform features are versionable; '{feature_id}' is a "
             f"{old.get('kind', 'unknown')}; the FLOps extractor library is fixed."

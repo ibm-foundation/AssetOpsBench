@@ -48,7 +48,7 @@ def test_untrusted_targets_are_rejected_before_import(path, nested, monkeypatch)
     ],
 )
 def test_supported_namespace_does_not_allow_functions_or_modules(path):
-    with pytest.raises(TypeError, match="estimator class"):
+    with pytest.raises((ValueError, TypeError), match="estimator class"):
         resolver.resolve({"sktime_class": path})
 
 

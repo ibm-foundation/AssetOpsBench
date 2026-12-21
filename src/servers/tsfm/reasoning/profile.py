@@ -21,8 +21,7 @@ def profile_ref(
     timestamp_column: Optional[str] = None,
     channels: Optional[List[str]] = None,
 ) -> dict:
-    """Profile a time series passed as a FILE POINTER (the IoT data model). Loads the ref into
-    an sktime container and returns structured evidence for the agent to reason from."""
+    """Profile a local series file in row order, excluding the time column."""
     from ..io import refs
 
     obj = refs.load_series(data_ref, time_col=timestamp_column, channels=channels)
@@ -70,7 +69,7 @@ def _profile_array(X: np.ndarray, names: List[str], *, ident: str) -> dict:
     off = corr[np.triu_indices(c, 1)] if c > 1 else np.array([])
     max_abs_corr = round(float(np.max(np.abs(off))), 3) if off.size else 0.0
 
-    # missingness / gaps (synthetic data has none, but report the check)
+    # Count missing entries across all selected channels.
     gaps = int(np.isnan(X).sum())
 
     return {

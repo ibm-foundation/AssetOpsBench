@@ -78,7 +78,7 @@ class RecipeResult(BaseModel):
     run_id: str
     results: dict
     results_file: (
-        str  # file pointer to the run record (forecast/intervals OR anomaly labels)
+        str  # Output file with the forecast or anomaly labels
     )
     training_regime: str
     message: str
@@ -151,7 +151,7 @@ class ResultRecord(BaseModel):
 
 
 class RunRecord(BaseModel):
-    """A single stored run record (recipe run / plan; extra fields allowed)."""
+    """A stored standalone recipe run. Plans are returned separately in RunsResult."""
 
     model_config = ConfigDict(extra="allow")
     run_id: str

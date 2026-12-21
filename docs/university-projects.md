@@ -1,3 +1,5 @@
+> Public resource directory: linked releases and projects retain their own runtime and evaluation scope. For current AssetOpsBench execution, see the [Harbor guide](harbor-runtime.md). No external data or project code is bundled by this page.
+
 # University Projects & Extensions
 
 

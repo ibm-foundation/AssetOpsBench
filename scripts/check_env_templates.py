@@ -9,10 +9,10 @@ exactly what is about to be committed.
 Usage:
     check_env_templates.py [FILE ...]
 
-With no arguments it inspects every staged file itself. pre-commit passes
-the matching filenames as arguments; the .githooks fallback does not.
+The pre-commit hook passes no filenames, so the script discovers staged
+paths itself. Explicit filenames limit the check to those paths.
 
-Exit code 0 = clean, 1 = a value was found, 2 = the hook itself failed.
+Exit codes are 0 for clean files, 1 for a policy violation and 2 for a Git error.
 """
 
 from __future__ import annotations

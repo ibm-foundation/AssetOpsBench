@@ -1,0 +1,5 @@
+ARG BASE_IMAGE=assetopsbench/runtime:base
+FROM ${BASE_IMAGE}
+# Synthetic customer implementation, independently launched from built-in servers.
+COPY runtime/isolation/customer_server.py /srv/customer_server.py
+CMD ["python", "/srv/customer_server.py"]

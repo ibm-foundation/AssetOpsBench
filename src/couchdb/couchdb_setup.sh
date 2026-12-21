@@ -22,7 +22,7 @@ apt-get update -qq
 apt-get install -y -qq python3 python3-pip
 pip3 install -q --break-system-packages requests pandas python-dotenv
 
-echo "Loading default data (work_order + iot + vibration)..."
+echo "Loading collections from the default manifest..."
 COUCHDB_URL="http://localhost:5984" \
   python3 /couchdb/init_data.py
 

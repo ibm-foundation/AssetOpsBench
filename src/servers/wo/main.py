@@ -1,11 +1,7 @@
 """Work Order MCP server entry point.
 
-The tool logic is the Maximo-derived lifecycle code in ``workorders.py`` (direct
-CouchDB access — Mango `_find` / `GET` / `PUT`, no pandas). The only thing adopted
-from AssetOpsBench is the *MCP server definition* convention: a single
-``FastMCP("wo", instructions=...)`` instance with tools registered centrally via
-``mcp.tool(title=...)(fn)`` and a ``main()`` that runs over stdio. Exposed as the
-``wo-mcp-server`` entry point.
+The stdio entry point ``wo-mcp-server`` and HTTP launcher ``aob-mcp-server --server wo``
+use the same FastMCP instance. The work-order lifecycle logic lives in ``workorders.py``.
 
 Env (AssetOpsBench-compatible): COUCHDB_URL, COUCHDB_USERNAME, COUCHDB_PASSWORD,
 WO_DBNAME, FAILURE_CODE_DBNAME. Set AOB_READONLY=1 to expose only the read tools.
@@ -221,7 +217,7 @@ async def get_schedule_calendar(
     date_to: Optional[str] = None,
     group_by: str = "date",
 ) -> Union[ScheduleResult, ErrorResult]:
-    """Scheduled (non-terminal) work orders in a date window, bucketed by day."""
+    """List scheduled, non-terminal work orders. Set `group_by="date"` for daily groups (default)."""
     res = await wo.get_schedule_calendar(db(), site_id, date_from, date_to, group_by)
     err = _failed(res)
     if err:
