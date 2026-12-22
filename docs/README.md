@@ -3,7 +3,7 @@
 Start with **[Run with Harbor](harbor-runtime.md)**: install, images, shared CouchDB, file exchange, execution and verification.
 
 References:
-- [MCP tools](mcp-servers.md) — all 79 tools and server configuration.
+- [MCP tools](mcp-servers.md) — all 84 tools and server configuration.
 - [Optional Stirrup adapter](../agents/stirrup_agent/README.md) — image, options, output roots and spill.
 - [Contributing](../CONTRIBUTING.md) · [Secret scanning](../SECRET_SCANNING_SETUP.md) · [Acknowledgments](acknowledgments.md).
 

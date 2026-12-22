@@ -1,6 +1,6 @@
 # MCP server reference
 
-With work-order writes enabled, the six servers expose **79 tools** in total. An argument ending in `?` is optional. Use MCP `tools/list` for complete schemas, defaults and descriptions.
+With work-order writes enabled, the seven servers expose **84 tools** in total. An argument ending in `?` is optional. Use MCP `tools/list` for complete schemas, defaults and descriptions.
 
 Harbor owns service lifecycle and MCP declarations. Use the [runtime guide](harbor-runtime.md) for installation, images and task composition, [file exchange](harbor-runtime.md#share-files) for shared storage, and [task verification](harbor-runtime.md#task-verification) for correctness checks. There is no central MCPHub/ToolUniverse registry.
 
@@ -22,8 +22,11 @@ This serves streamable HTTP at `http://127.0.0.1:8000/mcp`. The launcher has no 
 | WO | Work orders and failure-code references | `WO_DBNAME`, `FAILURE_CODE_DBNAME` |
 | TSFM | Model and feature catalogs, runs, results, plans and shared files | `MODEL_CATALOG_DBNAME`, `FEATURE_CATALOG_DBNAME`, `TSFM_WORKDIR`, `TSFM_DATA_ROOTS` |
 | Vibration | Vibration records and in-process analysis handles | `VIBRATION_DBNAME` |
+| Modbus | None — a read-only `mbscada.evidence/v1` pack (bundled sample) | `MODBUS_EVIDENCE_PATH` |
 
 Database-backed tools use `COUCHDB_URL`, `COUCHDB_USERNAME` and `COUCHDB_PASSWORD`. Supply task-scoped credentials and disposable state; startup does not seed data automatically. Missing data is not proof of an empty dataset. Scientific tools require the scientific dependencies or server image. The runtime images exclude the sample data and catalogs in the source checkout.
+
+Modbus needs no database or network: it serves a read-only `mbscada.evidence/v1` pack of Modbus protocol evidence — device states (`ok` / `degraded` / `silent` / `exception` / `off`), register rows with quality and `last_good_ts`, active alarms, the frame exchange log with an explicit `exception` flag, and connection/poll counters. Set `MODBUS_EVIDENCE_PATH` to a pack produced by mbSCADA (`evidence_export` / `cargo run -p mb-engine --example evidence_scenario`); otherwise the bundled in-code sample (scenario `chiller-stale`: units 5/6 healthy, 6 over-temperature `hihi`, 7 silent, 8 exception 02) is served. The file is re-read on every call; the tools never write.
 
 FMSR exposes only stored-mode lookup and persistence. It does not expose failure-mode generation or sensor-mapping tools and requires no LLM credentials. WO exposes nine read tools and six writes; set `AOB_READONLY=1` to omit all six write tools. Completion uses `COMP`; cancellation uses `CAN`.
 
@@ -149,6 +152,20 @@ Source: [`src/servers/vibration/main.py`](../src/servers/vibration/main.py).
 | `calculate_bearing_frequencies` | `rpm`, `n_balls`, `ball_diameter_mm`, `pitch_diameter_mm`, `contact_angle_deg?`, `bearing_name?` | Compute bearing characteristic frequencies (BPFO, BPFI, BSF, FTF) from geometry. |
 | `list_known_bearings` | — | List all bearings in the built-in database with their geometric parameters. |
 | `diagnose_vibration` | `data_id`, `rpm?`, `bearing_designation?`, `bearing_n_balls?`, `bearing_ball_dia_mm?`, `bearing_pitch_dia_mm?`, `bearing_contact_angle_deg?`, `bpfo_hz?`, `bpfi_hz?`, `bsf_hz?`, `ftf_hz?`, `machine_group?`, `machine_description?` | Full automated vibration diagnosis pipeline. |
+
+## modbus — 5 tools
+
+Source: [`src/servers/modbus/main.py`](../src/servers/modbus/main.py). Bundled sample (in code): [`sample.py`](../src/servers/modbus/sample.py).
+
+| Tool | Arguments | Purpose |
+| --- | --- | --- |
+| `modbus_devices` | `conn?`, `unit?`, `state?` | List devices (connection + slave/unit): `state`, `quality`, `last_good_ts`, `age_ms`, `stale`, `counters`, `evidence`. |
+| `modbus_snapshot` | `conn?`, `unit?`, `poll?`, `alarms_only?`, `bad_only?` | List register rows with `value`, `display`, `quality`, `alarm_level`, `last_good_ts`, `stale`. |
+| `modbus_alarms` | `conn?`, `unit?`, `level?` | List active alarms (`hihi` / `hi` / `lo` / `lolo`) with message, value and timestamp. |
+| `modbus_exchange_log` | `conn?`, `unit?`, `ok?`, `exceptions_only?`, `last?` | Read the frame exchange log (newest first, default 50, max 500) with an explicit `exception` flag. |
+| `modbus_comm_stats` | `conn?`, `unit?` | Return per-device counters plus raw connection and poll statistics. |
+
+Missing/broken evidence files, unsupported schemas and out-of-range arguments return a domain payload `{"error": "..."}`; check it before reading `items`. `conn` matches connection id or name (case-insensitive substring).
 
 ## File and result contracts
 
