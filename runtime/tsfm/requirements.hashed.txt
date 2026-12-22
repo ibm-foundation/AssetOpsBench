@@ -2320,9 +2320,9 @@ tqdm==4.70.2 \
     #   -r runtime/tsfm/requirements.lock
     #   huggingface-hub
     #   transformers
-transformers==5.10.1 \
-    --hash=sha256:31112d1dcdfcf9934242acbba891f44e2279ff74b9b8ba4595640e0e04195a3a \
-    --hash=sha256:ccb919ea1b77338b44d0d45d23f7472081906b1bb6ed8e5f5cf4d692d1da03d4
+transformers==5.25.0 \
+    --hash=sha256:8ca7a96cc329e5a053c9e770711e73d7bd9d77240ff62049fca6d253965cda52 \
+    --hash=sha256:9120226c6bf170d69abc3029036799bb5d48e552f7127646a529a5c9309812e2
     # via -r runtime/tsfm/requirements.lock
 typer==0.29.5 \
     --hash=sha256:10a9806f2b03a5579ab2ebce39c5daba9c268b61b1a3e485db040ea0e1342e68 \
