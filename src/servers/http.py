@@ -7,7 +7,7 @@ import importlib
 
 from mcp.server.transport_security import TransportSecuritySettings
 
-SERVERS = ("iot", "utilities", "fmsr", "wo", "tsfm", "vibration")
+SERVERS = ("iot", "utilities", "fmsr", "wo", "tsfm", "vibration", "modbus")
 
 
 def main():
