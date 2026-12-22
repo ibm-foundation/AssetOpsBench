@@ -2,3 +2,4 @@ repository = "DhavalRepo18/assetopsbench-synthetic-workflow-smoke"
 sha = "c9d2b22df8866aeb0b49d2e2d6db13b3bb042c1b"
 task_path = "tasks/synthetic/arithmetic-control"
 proposal = 859
+# Fork request revision: requires fresh reviewer approval.
