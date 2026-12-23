@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 pytest.importorskip("harbor")
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,6 +60,13 @@ def test_task_boundaries(task):
     config = task[1].config
     assert config.verifier.environment_mode.value == "separate" and config.agent.user == "1001:1001"
     assert "/app/output/answer.txt" in task[1].instruction and "http" not in task[1].instruction
+    services = yaml.safe_load((task[0] / "environment/docker-compose.yaml").read_text())["services"]
+    assert services["main"]["volumes"] == ["exchange:/workspace-share"]
+    for name in ("plant", "records"):
+        service = services[f"{name}-mcp"]
+        assert service["user"] == config.agent.user
+        assert "image" not in service  # Compose must scope the fixture tags to this trial.
+        assert f"{name}-audit:/audit/{name}" in service["volumes"]
 
 
 def test_terminal_check_imports():

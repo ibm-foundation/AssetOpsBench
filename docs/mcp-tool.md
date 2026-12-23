@@ -11,23 +11,25 @@ mcp-tool call SERVER TOOL '{"key": "value"}'
 mcp-tool call SERVER TOOL @args.json --timeout 120 > result.json    # or - for standard input
 ```
 
-The complete result goes to stdout as JSON and messages go to stderr. One command makes at most one tool call. A tool name is never corrected and a call is never repeated.
+The complete result goes to stdout as JSON and diagnostics go to stderr. Each `call` command dispatches at most one tool request. The client never corrects a tool name, follows a redirect or retries a write. The agent can issue the same command again. After an uncertain write, check the server state before deciding whether to repeat it.
+
+For `list --json`, `server` always identifies the configured source. If a tool also defines a `server` field, its value appears under `toolServer` with leading underscores added as needed to avoid collisions.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success |
 | 1 | The tool returned an error |
-| 2 | Bad command, name or JSON; nothing was called |
-| 3 | Server unavailable; nothing was called. For `list`, the servers that did answer are still printed |
-| 4 | The server refused the request |
-| 5 | Outcome unknown: the call was sent but no answer came back. It may have taken effect |
+| 2 | Invalid command, configuration or JSON, including duplicate keys and non-finite numbers. No tool was called |
+| 3 | Connection or initialization failed before dispatch. For `list`, the servers that did answer are still printed |
+| 4 | The server returned a JSON-RPC error. The error object is on stdout |
+| 5 | Dispatch began without a confirmed reply. The tool may have taken effect |
 | 6 | The server answered, but the answer could not be written |
 
 | Limit | Default | Setting |
 | --- | --- | --- |
 | Waiting for a tool's answer | 180 s | `--timeout`, else `MCP_TOOL_CALL_TIMEOUT` |
 | A whole `list` or `describe`, all servers together | 60 s | `--timeout`, else `MCP_TOOL_DISCOVERY_TIMEOUT` |
-| Connecting before a call | 30 s | Fixed |
+| Connecting and completing MCP initialization before a call | 30 s | Fixed |
 
 The 180 seconds are provisional until tool run times are measured ([issue 875](https://github.com/ibm-foundation/AssetOpsBench/issues/875)). Keep the limit well below the task's agent time limit.
 
@@ -46,7 +48,7 @@ The 180 seconds are provisional until tool run times are measured ([issue 875](h
    python runtime/mcp_tool/servers_config.py check path/to/task
    ```
 
-   Other transports and custom headers are rejected with a message. Adding a server needs no change to the client.
+   Use the final HTTP(S) endpoint. The agent can read the generated file. Keep credentials out of the URL, including its path. The generator and client reject URL userinfo, fragments and recognized credential query parameters. The generator also rejects custom headers and other transports.
 
 3. Start the task's `environment/Dockerfile` from that image and copy the list in, read-only:
 
@@ -72,7 +74,7 @@ An operator can record what clients ask a server for. It is off by default and n
 python -m servers.http --server wo --request-log /audit/wo/requests.jsonl
 ```
 
-Each request has an id, server, tool, client, start and finish time, duration and outcome. Listing tools (`discovery`) is separate from calling one (`call`). Passwords, keys and tokens are removed from the arguments and headers are not recorded, but treat the file as private because other argument values are kept. Put it on a volume that the agent does not mount.
+Each request has an ID, server, tool, client, start and finish time, duration and outcome. Listing tools (`discovery`) is separate from calling one (`call`). Timing starts before argument cleaning. The logger skips HTTP headers, limits argument size and removes common credential patterns and escaped strings. Other argument values may still be sensitive. Keep both owner-only files (`requests_started.jsonl` and `requests.jsonl`) on a volume the agent cannot mount.
 
 A line is written when a request **ends**, so the file's order is not the order in which an agent chose its tools. Use `servers.request_log.in_start_order(path)`, which returns each request once by start time and marks unfinished ones `interrupted`.
 
@@ -100,8 +102,8 @@ uv run python scripts/check_mcp_tool.py                                         
 uv run python scripts/check_mcp_tool.py --harbor .venv-harbor/bin/harbor                              # also images and Harbor trials
 ```
 
-No check uses a model. The last command also needs Docker. It builds two images and runs the example task three times: the reference solution, an agent that does nothing, and fixed commands typed into the terminal Terminus-2 uses.
+No check uses a model. The last command needs Docker. It builds two images and runs the reference solution, a no-op and a scripted terminal agent. Their required rewards are 1, 0 and 1. CI requires a single `PASSED` verdict. Local checks alone can only earn `PARTIAL`.
 
-The list of checks is fixed in the script. Evidence carries the run id and hashes of the source, and missing, repeated, foreign or outdated evidence fails the run. A run without Harbor ends as `PARTIAL`, never `PASSED`. Each run writes `coverage.md`, which says for every tool what was live, restricted, skipped or untested.
+To recheck a run offline, use `uv run python scripts/check_mcp_tool.py --judge logs/mcp-tool/RUN_ID`. Keep the complete run directory and its original name. The checker verifies the source hashes, generated task and configuration, SDK and client versions, and image identities. It checks the answer and write against the reward, pairs request starts with completions, and requires successful collection of empty output, state and audit directories for the no-op. The logs never award points. See `coverage.md` in the run directory for the scope of each tool check.
 
 [Run with Harbor](harbor-runtime.md) · [MCP tools](mcp-servers.md) · [Documentation index](README.md)

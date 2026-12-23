@@ -16,7 +16,6 @@ import servers_config  # noqa: E402
 
 SERVICE = '''  {name}-mcp:
     build: {{context: ./server}}
-    image: aob-mcp-tool-fixture:local
     command: ["python", "/srv/fixture_server.py", "{name}", "--host", "0.0.0.0", "--allowed-host", "{name}-mcp:8000"]
     user: "1001:1001"
     cap_drop: [ALL]
@@ -79,8 +78,9 @@ FROM assetopsbench/agent:mcp-tool
 COPY --chmod=444 mcp/servers.json /etc/mcp/servers.json
 ''',
     "environment/server/Dockerfile": '''FROM assetopsbench/runtime:base
-COPY fixture_server.py /srv/fixture_server.py
-RUN mkdir -p /state /audit/plant /audit/records /workspace-share && chown -R 1001:1001 /state /audit /workspace-share
+COPY --chmod=444 fixture_server.py /srv/fixture_server.py
+# Harbor needs traversal to identify each audit volume as a directory.
+RUN install -d -m 0711 /audit && install -d -o 1001 -g 1001 -m 0700 /state /audit/plant /audit/records /workspace-share
 ''',
     "environment/docker-compose.yaml": '''services:
   main:
@@ -145,6 +145,9 @@ def make_task(root, images=()):
         path.write_text(content)
         if path.suffix == ".sh":
             path.chmod(0o755)
+    # Harbor copies this synthetic directory as root, then runs the script as UID 1001.
+    # Give that user traversal without changing the checkout or the process umask.
+    (root / "solution").chmod(0o711)
     shutil.copy(ROOT / "runtime/mcp_tool/fixture_server.py", root / "environment/server/fixture_server.py")
     servers_config.write(root)
     return root

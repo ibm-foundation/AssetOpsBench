@@ -13,11 +13,16 @@ import sys
 import tomllib
 from pathlib import Path
 
+from mcp_endpoint import endpoint, server_name
+
 
 def expected(task):
     out = {}
     for s in tomllib.loads((task / "task.toml").read_text())["environment"].get("mcp_servers", []):
-        name = s.get("name", "(no name)")
+        try:
+            name = server_name(s.get("name"))
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from None
         # Harbor's own default transport is sse, so a missing transport is also unsupported
         if s.get("transport", "sse") != "streamable-http":
             raise SystemExit(f"{name}: mcp-tool supports streamable-http only, not {s.get('transport', 'sse')}")
@@ -27,7 +32,11 @@ def expected(task):
             raise SystemExit(f"{name}: url is missing")
         if name in out:
             raise SystemExit(f"{name}: declared twice")
-        out[name] = {"type": s["transport"], "url": s["url"]}
+        try:
+            url = endpoint(s["url"])
+        except ValueError as exc:
+            raise SystemExit(f"{name}: {exc}") from None
+        out[name] = {"type": s["transport"], "url": url}
     return {"mcpServers": out}
 
 

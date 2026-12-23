@@ -21,7 +21,7 @@ one tool call. Nothing is retried, corrected, shortened or run in the background
 
 Exit codes: 0 success; 1 the tool returned an error (isError); 2 bad command, name or JSON,
 nothing was called; 3 server unavailable, nothing was called; 4 the server refused the request;
-5 outcome unknown: the call was sent but no answer came back; 6 answered, but writing it failed.
+5 outcome unknown: dispatch began without a confirmed reply; 6 answered, but writing failed.
 """
 import argparse
 import contextlib
@@ -32,6 +32,7 @@ import os
 import re
 import signal
 import sys
+from pathlib import Path
 
 import anyio
 import httpx
@@ -39,14 +40,18 @@ import mcp.types as t
 from mcp import ClientSession, McpError
 from mcp.client.streamable_http import streamable_http_client
 
-VERSION = "0.1.0"
+# Python -I skips the script directory. Only load the helper beside this executable.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mcp_endpoint import endpoint, server_name  # noqa: E402
+sys.path.pop(0)
+
+VERSION = "0.1.1"
 SERVERS_FILE = "/etc/mcp/servers.json"
 CONNECT_SECONDS = 30
 CALL_LIMIT = ("MCP_TOOL_CALL_TIMEOUT", 180)  # provisional, until tool run times are measured
 DISCOVERY_LIMIT = ("MCP_TOOL_DISCOVERY_TIMEOUT", 60)
 WATCH_SECONDS = 10  # how often a waiting call checks that the server still exists
 SUMMARY_CHARS = 200
-LOST = {-32000, 32600}  # SDK codes for a closed connection or a terminated session
 
 
 class Stop(Exception):
@@ -56,6 +61,8 @@ class Stop(Exception):
 
 
 def say(message):
+    # Connection errors from HTTPX can include the full endpoint or redirect target.
+    message = re.sub(r"(?i)https?://\S+", "[endpoint]", str(message))
     print(f"mcp-tool: {message}", file=sys.stderr)
 
 
@@ -91,30 +98,82 @@ def registered(path):
         with open(path) as f:
             entries = json.load(f)["mcpServers"]
         for name, entry in entries.items():
+            server_name(name)
             if entry["type"] != "streamable-http":
                 raise ValueError(f"{name}: unsupported type {entry['type']!r}")
-        return {name: entry["url"] for name, entry in entries.items()}
+        return {name: endpoint(entry["url"]) for name, entry in entries.items()}
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise Stop(2, f"cannot read the servers file {path}: {reason(exc)}")
 
 
 def locate(server, path):
-    if server.startswith(("http://", "https://")):
-        return server
+    if "://" in server:
+        try:
+            return endpoint(server)
+        except ValueError as exc:
+            raise Stop(2, str(exc)) from None
     known = registered(path)
     if server not in known:
         raise Stop(2, f"no server named {server!r}; registered: {', '.join(sorted(known))}")
     return known[server]
 
 
+class Dispatch:
+    """Observe one SDK session. A new CLI invocation always gets a new guard."""
+
+    def __init__(self):
+        self.initialized = anyio.Event()
+        self.ready = False
+        self.call_id = None
+        self.response_ok = False
+        self.refusal = None
+
+    async def on_request(self, request):
+        if request.method != "POST":
+            return
+        message = json.loads(request.content)
+        method = message.get("method")
+        request.extensions["mcp_method"] = method
+        if method == "tools/call":
+            if self.call_id is not None:
+                raise RuntimeError("second tool dispatch blocked")
+            self.call_id = message["id"]
+
+    async def on_response(self, response):
+        method = response.request.extensions.get("mcp_method")
+        if method == "notifications/initialized":
+            self.ready = response.is_success
+            self.initialized.set()
+        elif method == "tools/call":
+            self.response_ok = response.is_success
+
+    # The SDK also constructs errors on stream closure and HTTP 404. Only a
+    # matched error from a successful MCP transport counts as a server reply.
+    def route_error(self, request_id, error):
+        if self.response_ok and request_id == self.call_id:
+            self.refusal = error
+        return False  # keep the SDK's normal response handling
+
+    def route_response(self, request_id, response):
+        return False
+
+
 @contextlib.asynccontextmanager
-async def connect(url):
-    timeout = httpx.Timeout(CONNECT_SECONDS, read=None)  # waiting is limited by the callers
-    async with httpx.AsyncClient(timeout=timeout, trust_env=False) as http:
+async def connect(url, dispatch=None):
+    dispatch = dispatch or Dispatch()
+    timeout = httpx.Timeout(CONNECT_SECONDS, read=None)
+    hooks = {"request": [dispatch.on_request], "response": [dispatch.on_response]}
+    # The SDK follows same-origin redirects independently of follow_redirects.
+    async with httpx.AsyncClient(timeout=timeout, trust_env=False, max_redirects=0, event_hooks=hooks) as http:
         async with streamable_http_client(url, http_client=http, terminate_on_close=False) as (r, w, session_id):
             async with ClientSession(r, w, client_info=t.Implementation(name="mcp-tool", version=VERSION)) as session:
+                session.add_response_router(dispatch)
                 with anyio.fail_after(CONNECT_SECONDS):
                     info = await session.initialize()
+                    # initialize() queues the notification before its POST completes.
+                    await dispatch.initialized.wait()
+                    if not dispatch.ready:
+                        raise RuntimeError("server did not accept the initialization notification")
                 yield session, info
                 if session_id():  # tell the server this session is over; a busy server may not answer
                     with contextlib.suppress(httpx.HTTPError), anyio.move_on_after(2):
@@ -150,7 +209,7 @@ def fetch(what, urls, allowed):
         try:
             found[name] = await what(url)
         except Exception as exc:
-            found[name] = Stop(3, f"server unavailable: {url}: {reason(exc)}")
+            found[name] = Stop(3, f"server unavailable: {reason(exc)}")
 
     async def everything():
         with anyio.move_on_after(allowed):
@@ -159,8 +218,8 @@ def fetch(what, urls, allowed):
                     group.start_soon(one, name, url)
 
     anyio.run(everything)
-    return {name: found.get(name, Stop(3, f"server unavailable: {url}: no answer within the {allowed:g} second limit "
-                                          "for the whole command")) for name, url in urls.items()}
+    return {name: found.get(name, Stop(3, f"server unavailable: no answer within the {allowed:g} second limit "
+                                          "for the whole command")) for name in urls}
 
 
 def fetch_one(what, a):
@@ -187,7 +246,16 @@ def do_list(a):
             failed.append(name)
             say(f"{name}: {answers[name]}")
         else:
-            rows += [{"server": name, **tool} for tool in answers[name]]
+            for tool in answers[name]:
+                row = dict(tool)
+                if "server" in row:
+                    # Retain opaque extensions without letting them select the endpoint.
+                    key = "toolServer"
+                    while key in row:
+                        key = "_" + key
+                    row[key] = row["server"]
+                row["server"] = name
+                rows.append(row)
     if a.json:
         print(json.dumps(rows, ensure_ascii=False))
     else:
@@ -233,6 +301,12 @@ def read_arguments(text):
             raise ValueError("a key appears twice in one object")
         return dict(pairs)
 
+    def finite(text):
+        value = float(text)
+        if not math.isfinite(value):
+            raise ValueError("number exceeds finite floating-point range")
+        return value
+
     def constant(name):
         raise ValueError(f"{name} is not valid JSON")
 
@@ -242,7 +316,7 @@ def read_arguments(text):
         elif text.startswith("@"):
             with open(text[1:], encoding="utf-8") as f:
                 text = f.read()
-        value = json.loads(text, object_pairs_hook=unique, parse_constant=constant)
+        value = json.loads(text, object_pairs_hook=unique, parse_constant=constant, parse_float=finite)
     except (OSError, ValueError) as exc:
         raise Stop(2, f"cannot read the arguments, nothing was called: {exc}")
     if not isinstance(value, dict):
@@ -256,19 +330,19 @@ async def call_once(url, tool, arguments, allowed, state):
             await anyio.sleep(WATCH_SECONDS)
             await session.send_ping()
 
-    async with connect(url) as (session, _):
+    dispatch = state["dispatch"] = Dispatch()
+    async with connect(url, dispatch) as (session, _):
         async with anyio.create_task_group() as group:
             group.start_soon(watch, session)
             request = t.CallToolRequest(params=t.CallToolRequestParams(name=tool, arguments=arguments))
-            state["sent"] = True
             try:
                 with anyio.fail_after(allowed):
                     # send_request, not call_tool: call_tool may add a tools/list request of its own
                     state["result"] = await session.send_request(t.ClientRequest(request), t.CallToolResult)
-            except McpError as exc:
-                if exc.error.code in LOST:
+            except McpError:
+                if dispatch.refusal is None:
                     raise
-                state["refused"] = exc.error
+                state["refused"] = dispatch.refusal
             except TimeoutError:
                 raise TimeoutError(f"no answer within {allowed:g} seconds")
             group.cancel_scope.cancel()
@@ -281,9 +355,9 @@ def do_call(a):
         anyio.run(call_once, url, a.tool, arguments, allowed, state)
     except (Exception, KeyboardInterrupt) as exc:
         if not state.keys() & {"result", "refused"}:
-            if not state.get("sent"):
-                raise Stop(3, f"server unavailable, nothing was called: {url}: {reason(exc)}")
-            raise Stop(5, f"outcome unknown: {reason(exc)}. The call was sent once and was not repeated. "
+            if "dispatch" not in state or state["dispatch"].call_id is None:
+                raise Stop(3, f"server unavailable, nothing was called: {reason(exc)}")
+            raise Stop(5, f"outcome unknown: {reason(exc)}. Dispatch began and was not repeated. "
                           "It may or may not have taken effect.")
     answer = state.get("result") or state["refused"]
     try:

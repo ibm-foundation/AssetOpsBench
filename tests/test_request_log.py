@@ -1,6 +1,8 @@
 """servers/request_log.py on an in-process FastMCP object, without a transport."""
 import asyncio
 import json
+import stat
+import time
 from types import SimpleNamespace as NS
 
 import mcp.types as t
@@ -113,6 +115,73 @@ def test_failed_install_leaves_the_server_running(capsys):
 
 
 S = "S3CRETVALUE"
+
+
+def test_nested_headers_and_escaped_values_are_scrubbed_in_both_logs(server):
+    @server.tool()
+    def echo(data: dict) -> dict:
+        return data
+
+    accept = "Accept: application/json"
+    bearer = "Authorization: Bearer " + S
+    data = {
+        "headers": [[bearer, accept], ["X-Api-Key", S], ["authorization", {"nested": S}]],
+        "other": {"name": bearer, "value": accept},
+        "escaped": [json.dumps(json.dumps({"password": 'quoted "value" ' + S})), accept],
+        "embedded": [json.dumps(["accessToken", S]), json.dumps({"value": S, "name": "Authorization"})],
+        "note": r'Authorization\u003a Bearer\u0020' + S,
+        "message": 'token="with spaces ' + S + '"',
+    }
+    answer = asyncio.run(call(server, "echo", data=data))
+    assert json.loads(answer.root.content[0].text) == data
+    for name in ("requests_started", "requests"):
+        (row,) = rows(server, name)
+        assert S not in json.dumps(row)
+        saved = row["arguments"]["data"]
+        assert saved["headers"] == [["[removed]", accept], ["X-Api-Key", "[removed]"], ["authorization", "[removed]"]]
+        assert saved["other"] == {"name": "[removed]", "value": accept}
+        assert saved["escaped"] == ["[removed]", accept]
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_audit_files_are_owner_only_even_on_append(server, existing):
+    paths = [server.dir / name for name in ("requests_started.jsonl", "requests.jsonl")]
+    if existing:
+        for path in paths:
+            path.touch()
+            path.chmod(0o644)
+    asyncio.run(call(server, "slow"))
+    for path in paths:
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        assert json.loads(path.read_text())["kind"] == "call"
+
+
+def test_arrival_and_duration_include_cleaning(server, monkeypatch):
+    now = 1_000_000_000
+
+    def delayed_clean(arguments):
+        nonlocal now
+        now += 250_000_000
+        return arguments
+
+    monkeypatch.setattr(log, "time", NS(time_ns=lambda: now, monotonic_ns=lambda: now))
+    monkeypatch.setattr(log, "cleaned", delayed_clean)
+    asyncio.run(call(server, "slow"))
+    (start,), (end,) = rows(server, "requests_started"), rows(server)
+    assert start["started_ns"] == end["started_ns"] == 1_000_000_000
+    assert end["ended_ns"] == now and end["seconds"] == 0.25
+
+
+def test_long_arguments_have_bounded_cost_and_storage():
+    word = "a" * 4096
+    # Use CPU time and a wide margin. The old prefix search took ~590 ms per word.
+    start = time.process_time()
+    for _ in range(4):
+        assert log.cleaned(word) == word
+    assert time.process_time() - start < 0.25
+    assert log.cleaned([word * 100, "keep"]) == ["[not recorded]", "keep"]
+    assert log.cleaned([word] * 3) == [word, word, "[not recorded]"]
+    assert log.cleaned([S] * 100_000) == "[not recorded]"
 
 
 @pytest.mark.parametrize("arguments", [
