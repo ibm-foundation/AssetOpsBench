@@ -23,19 +23,15 @@ jobs:
           uv sync --locked --python 3.12
       - name: Domain regressions
         run: uv run pytest src/servers/wo/tests src/servers/iot/tests src/servers/utilities/tests src/servers/fmsr/tests src/servers/vibration/tests src/couchdb/tests -q -k 'not integration'
+      - name: Terminal MCP client and evidence regressions
+        run: uv run pytest tests/test_mcp_tool_client.py tests/test_mcp_tool_check.py tests/test_request_log.py -q
       - name: Optional adapter regressions
         env:
           LITELLM_LOCAL_MODEL_COST_MAP: 'True'
         run: |
           uv venv .venv-harbor --python 3.12
           uv pip install --python .venv-harbor/bin/python --override agents/stirrup_agent/overrides.txt -r runtime/requirements-host.txt -r agents/stirrup_agent/requirements.txt pytest==9.0.2
-          .venv-harbor/bin/python -m pytest agents/stirrup_agent/tests -q
-      - name: Lightweight runtime build
-        run: docker build --pull --platform linux/amd64 -f runtime/base/Dockerfile -t assetopsbench/runtime:ci .
-      - name: Agent database isolation and MCP exchange
-        env:
-          AOB_RUNTIME_IMAGE: assetopsbench/runtime:ci
-        run: python3 scripts/check_mcp_isolation.py
+          .venv-harbor/bin/python -m pytest agents/stirrup_agent/tests tests/test_mcp_tool_harbor.py -q
       - name: Clean wheel installation
         run: |
           uv build
@@ -43,6 +39,19 @@ jobs:
           uv pip install --python .venv-wheel/bin/python dist/*.whl
           cd /tmp
           "$GITHUB_WORKSPACE/.venv-wheel/bin/python" -c "import servers.http, couchdb.loader; from importlib.util import find_spec; assert find_spec('torch') is None; assert find_spec('stirrup') is None"
+      - name: Model-free MCP checks with local servers and Docker Harbor trials
+        env:
+          LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+        run: |
+          # Exercise a private checkout as well as private generated build contexts.
+          chmod -R go-rwx src/servers src/couchdb runtime/mcp_tool
+          umask 077
+          uv run --locked python scripts/check_mcp_tool.py --harbor .venv-harbor/bin/harbor
+          jq -se 'length == 1 and .[0].verdict == "PASSED"' logs/mcp-tool/*/verdict.json
+      - name: Agent database isolation and MCP exchange
+        env:
+          AOB_RUNTIME_IMAGE: assetopsbench/runtime:mcp-tool-check
+        run: python3 scripts/check_mcp_isolation.py
 
   scientific-server:
     runs-on: ubuntu-24.04-arm

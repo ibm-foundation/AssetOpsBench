@@ -8,6 +8,7 @@ References:
 - [Public task distribution](public-tasks.md).
 - [Public task-family and asset coverage](public-coverage.md) — pinned public releases, counting units and taxonomy.
 - [MCP tools](mcp-servers.md) — all 79 tools and server configuration.
+- [mcp-tool](mcp-tool.md) — call MCP servers from a terminal, for Terminus-2.
 - [Optional Stirrup adapter](../agents/stirrup_agent/README.md) — image, options, output roots and spill.
 - [Contributing](../CONTRIBUTING.md) · [Secret scanning](secret-scanning.md) · [Acknowledgments](acknowledgments.md).
 

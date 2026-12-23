@@ -1,0 +1,424 @@
+#!/usr/local/bin/python3 -I
+"""mcp-tool: list, describe and call tools on MCP servers.
+
+  mcp-tool list [SERVER] [--json] [--timeout SECONDS]
+  mcp-tool describe SERVER [TOOL] [--json] [--timeout SECONDS]
+  mcp-tool call SERVER TOOL [ARGS] [--timeout SECONDS]
+
+SERVER is a name from the servers file (/etc/mcp/servers.json) or an http(s) MCP URL.
+ARGS is a JSON object, @FILE, or - for standard input; without it, {} is sent.
+
+describe SERVER prints the text the server sends about itself, unchanged. It comes from the
+server and is not part of the task.
+
+Time limits, in seconds: --timeout, else the environment variable, else the built-in value.
+  call            MCP_TOOL_CALL_TIMEOUT       180   waiting for the tool's answer
+  list, describe  MCP_TOOL_DISCOVERY_TIMEOUT   60   the whole command, all servers together
+Connecting to a server may take at most 30 seconds, before a call's own limit starts.
+
+Results go to stdout and messages to stderr. One command is one MCP session and at most
+one tool call. Nothing is retried, corrected, shortened or run in the background.
+
+Exit codes: 0 success; 1 the tool returned an error (isError); 2 bad command, name or JSON,
+nothing was called; 3 server unavailable, nothing was called; 4 the server refused the request;
+5 outcome unknown: dispatch began without a confirmed reply; 6 answered, but writing failed.
+"""
+import argparse
+import contextlib
+import json
+import logging
+import math
+import os
+import re
+import signal
+import sys
+from pathlib import Path
+
+import anyio
+import httpx
+import mcp.types as t
+from mcp import ClientSession, McpError
+from mcp.client.streamable_http import streamable_http_client
+
+# Python -I skips the script directory. Only load the helper beside this executable.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mcp_endpoint import endpoint, server_name  # noqa: E402
+sys.path.pop(0)
+
+VERSION = "0.1.1"
+SERVERS_FILE = "/etc/mcp/servers.json"
+CONNECT_SECONDS = 30
+CALL_LIMIT = ("MCP_TOOL_CALL_TIMEOUT", 180)  # provisional, until tool run times are measured
+DISCOVERY_LIMIT = ("MCP_TOOL_DISCOVERY_TIMEOUT", 60)
+WATCH_SECONDS = 10  # how often a waiting call checks that the server still exists
+SUMMARY_CHARS = 200
+
+
+class Stop(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def say(message):
+    # Connection errors from HTTPX can include the full endpoint or redirect target.
+    message = re.sub(r"(?i)https?://\S+", "[endpoint]", str(message))
+    print(f"mcp-tool: {message}", file=sys.stderr)
+
+
+def reason(exc):
+    while isinstance(exc, BaseExceptionGroup):
+        exc = exc.exceptions[0]
+    return f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+
+
+def seconds(text):
+    value = float(text)
+    if not (math.isfinite(value) and value > 0):
+        raise ValueError
+    return value
+
+
+def limit(option, setting):
+    """--timeout, else a non-empty environment variable, else the built-in value."""
+    name, default = setting
+    text = os.environ.get(name, "").strip()
+    if option is not None or not text:
+        return default if option is None else option
+    try:
+        return seconds(text)
+    except ValueError:
+        raise Stop(2, f"{name} must be a positive number of seconds, not {text!r}; nothing was called")
+
+
+# ---- servers and connections
+
+def registered(path):
+    try:
+        with open(path) as f:
+            entries = json.load(f)["mcpServers"]
+        for name, entry in entries.items():
+            server_name(name)
+            if entry["type"] != "streamable-http":
+                raise ValueError(f"{name}: unsupported type {entry['type']!r}")
+        return {name: endpoint(entry["url"]) for name, entry in entries.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise Stop(2, f"cannot read the servers file {path}: {reason(exc)}")
+
+
+def locate(server, path):
+    if "://" in server:
+        try:
+            return endpoint(server)
+        except ValueError as exc:
+            raise Stop(2, str(exc)) from None
+    known = registered(path)
+    if server not in known:
+        raise Stop(2, f"no server named {server!r}; registered: {', '.join(sorted(known))}")
+    return known[server]
+
+
+class Dispatch:
+    """Observe one SDK session. A new CLI invocation always gets a new guard."""
+
+    def __init__(self):
+        self.initialized = anyio.Event()
+        self.ready = False
+        self.call_id = None
+        self.response_ok = False
+        self.refusal = None
+
+    async def on_request(self, request):
+        if request.method != "POST":
+            return
+        message = json.loads(request.content)
+        method = message.get("method")
+        request.extensions["mcp_method"] = method
+        if method == "tools/call":
+            if self.call_id is not None:
+                raise RuntimeError("second tool dispatch blocked")
+            self.call_id = message["id"]
+
+    async def on_response(self, response):
+        method = response.request.extensions.get("mcp_method")
+        if method == "notifications/initialized":
+            self.ready = response.is_success
+            self.initialized.set()
+        elif method == "tools/call":
+            self.response_ok = response.is_success
+
+    # The SDK also constructs errors on stream closure and HTTP 404. Only a
+    # matched error from a successful MCP transport counts as a server reply.
+    def route_error(self, request_id, error):
+        if self.response_ok and request_id == self.call_id:
+            self.refusal = error
+        return False  # keep the SDK's normal response handling
+
+    def route_response(self, request_id, response):
+        return False
+
+
+@contextlib.asynccontextmanager
+async def connect(url, dispatch=None):
+    dispatch = dispatch or Dispatch()
+    timeout = httpx.Timeout(CONNECT_SECONDS, read=None)
+    hooks = {"request": [dispatch.on_request], "response": [dispatch.on_response]}
+    # The SDK follows same-origin redirects independently of follow_redirects.
+    async with httpx.AsyncClient(timeout=timeout, trust_env=False, max_redirects=0, event_hooks=hooks) as http:
+        async with streamable_http_client(url, http_client=http, terminate_on_close=False) as (r, w, session_id):
+            async with ClientSession(r, w, client_info=t.Implementation(name="mcp-tool", version=VERSION)) as session:
+                session.add_response_router(dispatch)
+                with anyio.fail_after(CONNECT_SECONDS):
+                    info = await session.initialize()
+                    # initialize() queues the notification before its POST completes.
+                    await dispatch.initialized.wait()
+                    if not dispatch.ready:
+                        raise RuntimeError("server did not accept the initialization notification")
+                yield session, info
+                if session_id():  # tell the server this session is over; a busy server may not answer
+                    with contextlib.suppress(httpx.HTTPError), anyio.move_on_after(2):
+                        await http.delete(url, headers={"mcp-session-id": session_id(),
+                                                        "mcp-protocol-version": str(info.protocolVersion)})
+
+
+async def catalogue(url):
+    """Every tool, following tools/list pages to the end, exactly as the server sent it."""
+    tools, cursor, seen = [], None, set()
+    async with connect(url) as (session, _):
+        while True:
+            page = await session.list_tools(params=t.PaginatedRequestParams(cursor=cursor) if cursor else None)
+            tools += [x.model_dump(mode="json", by_alias=True, exclude_unset=True) for x in page.tools]
+            cursor = page.nextCursor
+            if not cursor:
+                return sorted(tools, key=lambda x: x["name"])
+            if cursor in seen:
+                raise ValueError("the server repeated a catalogue page")
+            seen.add(cursor)
+
+
+async def instructions(url):
+    async with connect(url) as (_, info):
+        return info.instructions
+
+
+def fetch(what, urls, allowed):
+    """Ask every server at the same time, within one shared limit. Returns {name: answer or Stop}."""
+    found = {}
+
+    async def one(name, url):
+        try:
+            found[name] = await what(url)
+        except Exception as exc:
+            found[name] = Stop(3, f"server unavailable: {reason(exc)}")
+
+    async def everything():
+        with anyio.move_on_after(allowed):
+            async with anyio.create_task_group() as group:
+                for name, url in urls.items():
+                    group.start_soon(one, name, url)
+
+    anyio.run(everything)
+    return {name: found.get(name, Stop(3, f"server unavailable: no answer within the {allowed:g} second limit "
+                                          "for the whole command")) for name in urls}
+
+
+def fetch_one(what, a):
+    answer = fetch(what, {a.server: locate(a.server, a.servers_file)}, limit(a.timeout, DISCOVERY_LIMIT))[a.server]
+    if isinstance(answer, Stop):
+        raise answer
+    return answer
+
+
+# ---- the three commands
+
+def summary(description):
+    text = " ".join((description or "").split())
+    first = re.split(r"(?<=[.!?])\s", text)[0] or "(no description)"
+    return first if len(first) <= SUMMARY_CHARS else first[:SUMMARY_CHARS - 3].rstrip() + "..."
+
+
+def do_list(a):
+    servers = {a.server: locate(a.server, a.servers_file)} if a.server else registered(a.servers_file)
+    answers = fetch(catalogue, servers, limit(a.timeout, DISCOVERY_LIMIT))
+    rows, failed = [], []
+    for name in sorted(servers):
+        if isinstance(answers[name], Stop):
+            failed.append(name)
+            say(f"{name}: {answers[name]}")
+        else:
+            for tool in answers[name]:
+                row = dict(tool)
+                if "server" in row:
+                    # Retain opaque extensions without letting them select the endpoint.
+                    key = "toolServer"
+                    while key in row:
+                        key = "_" + key
+                    row[key] = row["server"]
+                row["server"] = name
+                rows.append(row)
+    if a.json:
+        print(json.dumps(rows, ensure_ascii=False))
+    else:
+        for x in rows:
+            print(f"{x['server']} {x['name']}  {summary(x.get('description'))}")
+    say(f"{len(rows)} tools on {len(servers) - len(failed)} of {len(servers)} servers"
+        + (f"; unavailable: {', '.join(failed)}" if failed else ""))
+    return 3 if failed else 0
+
+
+def describe_server(a):
+    text = fetch_one(instructions, a)
+    if a.json:
+        print(json.dumps({"server": a.server, "instructions": text}, ensure_ascii=False))
+    elif text:
+        say(f"text sent by the server {a.server}, not part of the task:")
+        print(text)
+    if not text:
+        say(f"the server {a.server} sent no instructions")
+    return 0
+
+
+def do_describe(a):
+    if a.tool is None:
+        return describe_server(a)
+    tool = next((x for x in fetch_one(catalogue, a) if x["name"] == a.tool), None)
+    if tool is None:
+        raise Stop(2, f"server {a.server} has no tool named {a.tool!r}")
+    if a.json:
+        print(json.dumps(tool, ensure_ascii=False))
+    else:
+        print(f"{a.server} {tool['name']}\n\n{tool.get('description') or '(no description)'}\n")
+        print("Input schema:\n" + json.dumps(tool["inputSchema"], indent=1, ensure_ascii=False))
+        rest = sorted(set(tool) - {"name", "description", "inputSchema"})
+        if rest:
+            say(f"also available with --json: {', '.join(rest)}")
+    return 0
+
+
+def read_arguments(text):
+    def unique(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("a key appears twice in one object")
+        return dict(pairs)
+
+    def finite(text):
+        value = float(text)
+        if not math.isfinite(value):
+            raise ValueError("number exceeds finite floating-point range")
+        return value
+
+    def constant(name):
+        raise ValueError(f"{name} is not valid JSON")
+
+    try:
+        if text == "-":
+            text = sys.stdin.read()
+        elif text.startswith("@"):
+            with open(text[1:], encoding="utf-8") as f:
+                text = f.read()
+        value = json.loads(text, object_pairs_hook=unique, parse_constant=constant, parse_float=finite)
+    except (OSError, ValueError) as exc:
+        raise Stop(2, f"cannot read the arguments, nothing was called: {exc}")
+    if not isinstance(value, dict):
+        raise Stop(2, "the arguments must be a JSON object, nothing was called")
+    return value
+
+
+async def call_once(url, tool, arguments, allowed, state):
+    async def watch(session):
+        while True:  # a vanished server would otherwise leave the call waiting until its timeout
+            await anyio.sleep(WATCH_SECONDS)
+            await session.send_ping()
+
+    dispatch = state["dispatch"] = Dispatch()
+    async with connect(url, dispatch) as (session, _):
+        async with anyio.create_task_group() as group:
+            group.start_soon(watch, session)
+            request = t.CallToolRequest(params=t.CallToolRequestParams(name=tool, arguments=arguments))
+            try:
+                with anyio.fail_after(allowed):
+                    # send_request, not call_tool: call_tool may add a tools/list request of its own
+                    state["result"] = await session.send_request(t.ClientRequest(request), t.CallToolResult)
+            except McpError:
+                if dispatch.refusal is None:
+                    raise
+                state["refused"] = dispatch.refusal
+            except TimeoutError:
+                raise TimeoutError(f"no answer within {allowed:g} seconds")
+            group.cancel_scope.cancel()
+
+
+def do_call(a):
+    arguments, url = read_arguments(a.arguments), locate(a.server, a.servers_file)
+    allowed, state = limit(a.timeout, CALL_LIMIT), {}
+    try:
+        anyio.run(call_once, url, a.tool, arguments, allowed, state)
+    except (Exception, KeyboardInterrupt) as exc:
+        if not state.keys() & {"result", "refused"}:
+            if "dispatch" not in state or state["dispatch"].call_id is None:
+                raise Stop(3, f"server unavailable, nothing was called: {reason(exc)}")
+            raise Stop(5, f"outcome unknown: {reason(exc)}. Dispatch began and was not repeated. "
+                          "It may or may not have taken effect.")
+    answer = state.get("result") or state["refused"]
+    try:
+        print(answer.model_dump_json(by_alias=True, exclude_unset=True), flush=True)
+    except OSError as exc:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), 1)  # or Python fails again on exit, with another code
+        raise Stop(6, f"the server answered, but the answer could not be written: {reason(exc)}")
+    if "refused" in state:
+        say(f"the server refused the request: {answer.message}")
+        return 4
+    if answer.isError:
+        say("the tool returned an error (isError)")
+        return 1
+    return 0
+
+
+def main():
+    logging.getLogger("mcp").setLevel(logging.CRITICAL + 1)  # failures are reported once, below
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    raw = argparse.RawDescriptionHelpFormatter
+    p = argparse.ArgumentParser(prog="mcp-tool", description=__doc__, formatter_class=raw, allow_abbrev=False)
+    p.add_argument("--servers-file", default=SERVERS_FILE, help=f"default {SERVERS_FILE}")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    def timeout(x, setting):
+        def value(text):
+            try:
+                return seconds(text)
+            except ValueError:
+                raise argparse.ArgumentTypeError(f"{text!r} is not a positive number of seconds")
+        x.add_argument("--timeout", type=value, metavar="SECONDS", help=f"default {setting[1]}, or {setting[0]} if set")
+
+    x = sub.add_parser("list", help="list tools", allow_abbrev=False)
+    x.add_argument("server", nargs="?")
+    x.add_argument("--json", action="store_true", help="complete tool definitions as a JSON array")
+    timeout(x, DISCOVERY_LIMIT)
+    x.set_defaults(run=do_list)
+    x = sub.add_parser("describe", help="show one tool, or the server's own text", allow_abbrev=False)
+    x.add_argument("server"); x.add_argument("tool", nargs="?")
+    x.add_argument("--json", action="store_true", help="everything the server sent, as JSON")
+    timeout(x, DISCOVERY_LIMIT)
+    x.set_defaults(run=do_describe)
+    x = sub.add_parser("call", help="call one tool once", allow_abbrev=False)
+    x.add_argument("server"); x.add_argument("tool")
+    x.add_argument("arguments", nargs="?", default="{}", help="JSON object, @FILE, or - for standard input")
+    timeout(x, CALL_LIMIT)
+    x.set_defaults(run=do_call)
+    a = p.parse_args()
+    try:
+        code = a.run(a)
+        sys.stdout.flush()
+        return code
+    except Stop as exc:
+        say(exc)
+        return exc.code
+    except BrokenPipeError:  # the reader, such as head, stopped early
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())
