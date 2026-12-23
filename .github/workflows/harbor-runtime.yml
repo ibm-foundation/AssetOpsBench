@@ -54,6 +54,8 @@ jobs:
         run: |
           docker build -t assetopsbench/agent:stirrup agents/stirrup_agent
           docker run --rm --network none assetopsbench/agent:stirrup /installed-agent/stirrup/venv/bin/python -c "import stirrup.core.models, stirrup.clients.litellm_client"
+      - name: Model proxy boundary and Stirrup code execution through it
+        run: python3 scripts/check_model_proxy.py --image assetopsbench/agent:stirrup --stirrup
       - name: Build scientific server layer
         run: docker build -f runtime/tsfm/Dockerfile.server -t assetopsbench/server:tsfm .
       - name: Offline MCP server startup and tool discovery

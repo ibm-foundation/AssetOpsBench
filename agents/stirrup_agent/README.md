@@ -37,6 +37,33 @@ Keep these optional-dependency tests separate from the default domain test suite
 
 For tasks that require a shell, set `--ak code_enabled=true` and supply a model base URL for a keyless endpoint or a private gateway that holds the credentials outside the task container. The client sends `unused` as a placeholder key. The adapter rejects model keys, MCP headers and agent `extra_env` entries other than `LITELLM_BASE_URL` in this mode. Use plain service URLs without embedded credentials or query strings. Keep secrets out of the task image, environment and mounts. Generated commands share the runner's OS user and can read its files and environment.
 
+### Example gateway
+
+[`runtime/model_proxy`](../../runtime/model_proxy/) is a small gateway to copy or adapt. It runs in its own container, adds the provider key and forwards chat completions for one model to one OpenAI-compatible provider. It refuses other models, paths and request fields. The agent container needs no other way out.
+
+1. Build the image: `docker build -t assetopsbench/model-proxy:latest runtime/model_proxy`.
+2. Merge [`compose.yaml`](../../runtime/model_proxy/compose.yaml) into the task's Compose file. Keep `main` on internal networks only; only the proxy joins `model-out`.
+3. Set `MODEL_PROXY_UPSTREAM`, `MODEL_PROXY_MODEL` and `MODEL_PROXY_KEY` in the shell that starts Harbor. Use an `https` address for any provider outside your own network. Unset `LITELLM_API_KEY`, which the adapter rejects in this mode.
+4. Add these options to the command under [Run with Harbor](#run-with-harbor):
+
+```sh
+-m "openai/$MODEL_PROXY_MODEL" --ae LITELLM_BASE_URL=http://model-proxy:8080/v1 --ak code_enabled=true
+```
+
+The proxy logs one line per request, with status, duration and token usage but no message content. Harbor removes the containers after a trial, so save the log by adding this entry to `artifacts` in `task.toml`:
+
+```toml
+{ source = "/var/log/model-proxy/requests.jsonl", service = "model-proxy" }
+```
+
+Code written by the agent can also call the proxy, so compare that log with `stirrup-usage.json` when token counts matter. The proxy does not limit the number of requests or the spend; set a limit on the provider key. Streaming and providers without an OpenAI-compatible API need changes to the example.
+
+`python3 scripts/check_model_proxy.py --image assetopsbench/agent:stirrup --stirrup` checks this setup in Docker with an invented provider and key.
+
+## Reply length
+
+`max_tokens` limits each model reply and defaults to 8,192. Many providers count reasoning tokens toward it. A reply that reaches the limit ends the run with `OutputTokenLimitError`, so raise it for reasoning models or tasks that write long programs, for example `--ak max_tokens=32000`. Keep it within the provider's own output limit, which some providers enforce by rejecting the request, and below `context_window_tokens`.
+
 ## Large responses and output files
 
 The adapter saves responses larger than `mcp_spill_threshold_bytes` (default 100 KiB) under `mcp_artifact_dir` (default `/workspace-share/mcp_results`). Make this directory writable and configure Harbor to collect the files you need. A failed write stops the call. The model receives a file path and checksum. `read_mcp_artifact` checks file integrity and previews up to 8,192 bytes per call. Previews and shell output still count toward the model’s context window.
