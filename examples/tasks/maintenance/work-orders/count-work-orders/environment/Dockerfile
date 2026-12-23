@@ -1,7 +1,15 @@
-# Build assetopsbench/runtime:base first; see examples/tasks/README.md
-FROM assetopsbench/runtime:base
-# This is the agent's machine. It holds no data, database credential or answer.
-RUN useradd --create-home --shell /bin/bash --uid 1001 agent \
- && install -d -o 1001 -g 1001 -m 0711 /app /logs \
- && install -d -o 1001 -g 1001 /app/output /workspace-share /logs/agent /logs/artifacts /logs/verifier
+# The agent's machine: a terminal and mcp-tool. It holds no server code, data, database credential or answer.
+# Build assetopsbench/agent:mcp-tool first; see examples/tasks/README.md
+FROM assetopsbench/agent:mcp-tool
+# The server list for mcp-tool. It must match [[environment.mcp_servers]] in task.toml.
+COPY --chmod=444 <<'EOF' /etc/mcp/servers.json
+{
+  "mcpServers": {
+    "wo": {
+      "type": "streamable-http",
+      "url": "http://wo-mcp:8000/mcp"
+    }
+  }
+}
+EOF
 WORKDIR /app

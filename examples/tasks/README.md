@@ -34,26 +34,58 @@ Some things differ because these are AssetOpsBench examples:
 
 ## Run one
 
-From the repository root, with Docker running and [Harbor installed](../../docs/harbor-runtime.md#install):
+You need Git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and Docker, with Docker running.
+
+**1. Get the code and install Harbor.**
+
+```sh
+git clone https://github.com/ibm-foundation/AssetOpsBench.git
+cd AssetOpsBench
+uv venv .venv-harbor --python 3.12
+uv pip install --python .venv-harbor/bin/python -r runtime/requirements-host.txt
+```
+
+**2. Build the server image and the agent image.**
 
 ```sh
 docker build -f runtime/base/Dockerfile -t assetopsbench/runtime:base .
-.venv-harbor/bin/harbor run -p examples/tasks/maintenance/work-orders/count-work-orders -a oracle --jobs-dir /tmp/aob-examples
+docker build -f runtime/mcp_tool/Dockerfile -t assetopsbench/agent:mcp-tool .
 ```
 
-`oracle` runs the reference solution and should get reward 1. `nop` does nothing and should get 0. Neither uses a model.
-
-`forecast-pump-energy` also needs the scientific server:
+`forecast-pump-energy` also needs the scientific server, which is a larger build:
 
 ```sh
 docker build -t assetopsbench/runtime:tsfm runtime/tsfm
 docker build -f runtime/tsfm/Dockerfile.server -t assetopsbench/server:tsfm .
 ```
 
-An agent that installs itself or calls a model from inside the container needs its own image and network rule. The examples have been tested only with `oracle` and `nop`, not with a model.
+**3. Check the setup with the reference solution.** This uses no model and should get reward 1.
 
-To see the data, run a task's `environment/seed/generate.py` with Python. To check the answers and graders without Docker, run `python3 examples/tasks/test_examples.py`.
+```sh
+.venv-harbor/bin/harbor run -p examples/tasks/maintenance/work-orders/count-work-orders -a oracle --jobs-dir logs/examples
+```
+
+**4. Run a real agent.** Set your model provider's API key in the shell, then replace `PROVIDER/MODEL` with a [LiteLLM model name](https://docs.litellm.ai/docs/providers). The provider may charge you for the run.
+
+```sh
+.venv-harbor/bin/harbor run -p examples/tasks/maintenance/work-orders/count-work-orders \
+  -a terminus-2 -m PROVIDER/MODEL \
+  --extra-instruction-path runtime/mcp_tool/environment-note.md --jobs-dir logs/examples
+```
+
+Terminus-2 works in a terminal and calls the MCP servers with [`mcp-tool`](../../docs/mcp-tool.md). The extra instruction tells it how. Terminus-2 calls the model from your machine, so your key does not enter the container.
+
+To run another example, change the path after `-p`:
+
+- `examples/tasks/maintenance/repair-planning/choose-weekend-repairs`
+- `examples/tasks/condition-monitoring/energy-forecasting/forecast-pump-energy`
+
+Harbor prints the reward and saves each run in `logs/examples/`. To browse the runs, use `.venv-harbor/bin/harbor view logs/examples`.
+
+**Other agents.** The [Stirrup adapter](../../agents/stirrup_agent/README.md) needs its own agent image, so it does not run on these examples as they are. Its guide explains how to build the image and connect a model. Agents that run inside the container, such as Claude Code, need their program in the image and a network route to their model.
+
+**Without Docker.** To see the data, run a task's `environment/seed/generate.py` with Python. To check the answers and graders, run `python3 examples/tasks/test_examples.py` (Python 3.11 or later).
 
 ## Make your own
 
-Copy a task folder to your own task repository, then change the question, `generate.py`, the solution and the grader. Follow the [authoring guide](../../docs/scenario-contributions/authoring.md). In `task.toml`, replace `example = true` with your proposal's `approval_issue`, which the [validator](../../docs/scenario-contributions/validation.md) requires. Submit new tasks through the [contribution process](../../docs/scenario-contributions/README.md), not to this folder.
+Copy a task folder to your own task repository, then change the question, `generate.py`, the solution and the grader. Follow the [authoring guide](../../docs/scenario-contributions/authoring.md). If you change the MCP servers in `task.toml`, change the list in `environment/Dockerfile` too. In `task.toml`, replace `example = true` with your proposal's `approval_issue`, which the [validator](../../docs/scenario-contributions/validation.md) requires. Submit new tasks through the [contribution process](../../docs/scenario-contributions/README.md), not to this folder.

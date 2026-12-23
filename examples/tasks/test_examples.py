@@ -7,6 +7,7 @@ import importlib.util
 import json
 import sys
 import tempfile
+import tomllib
 import unittest
 from collections import Counter
 from itertools import combinations
@@ -46,11 +47,18 @@ class Examples(unittest.TestCase):
         return grader.check(self.root)
 
     def test_shared_files_are_identical(self):
-        for name in ("environment/Dockerfile", "environment/seed/Dockerfile", "environment/seed/provision.py",
+        for name in ("environment/seed/Dockerfile", "environment/seed/provision.py",
                      "solution/mcp_client.py", "solution/solve.sh", "tests/Dockerfile", "tests/test.sh"):
             self.assertEqual(len({(TASKS[t] / name).read_bytes() for t in TASKS}), 1, name)
         pump = TASKS["forecast-pump-energy"]
         self.assertEqual((pump / "tests/generate.py").read_bytes(), (pump / "environment/seed/generate.py").read_bytes())
+
+    def test_agent_image_lists_the_declared_servers(self):
+        for task, folder in TASKS.items():
+            declared = tomllib.loads((folder / "task.toml").read_text())["environment"]["mcp_servers"]
+            listed = (folder / "environment/Dockerfile").read_text().split("servers.json\n")[1].split("\nEOF")[0]
+            self.assertEqual(json.loads(listed)["mcpServers"],
+                             {s["name"]: {"type": s["transport"], "url": s["url"]} for s in declared}, task)
 
     def test_no_output_fails(self):
         for task in TASKS:
