@@ -135,6 +135,14 @@ Source: [`src/servers/tsfm/main.py`](../src/servers/tsfm/main.py).
 | `get_run` | `run_id` | Fetch a standalone recipe run by `run_id`. |
 | `list_runs` | `asset_id?` | List run records and plans, optionally filtered by asset. |
 
+`evaluate` computes the geometric mean separately for normalized MASE and CRPS.
+Each metric requires a complete, finite forecast for the held-out horizon.
+Unavailable scores are `null`. Only a finite, positive baseline yields a ratio:
+a genuine zero error makes that metric's mean zero, while `null` ratios are
+excluded. If no ratios remain, the mean is `null`. Normalization and aggregation
+use unrounded values. Reports show four decimal places unless rounding would
+turn a small positive error into zero.
+
 ## vibration — 8 tools
 
 Source: [`src/servers/vibration/main.py`](../src/servers/vibration/main.py).

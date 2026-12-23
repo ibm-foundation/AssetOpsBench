@@ -17,6 +17,7 @@ better aggregate-normalized CRPS/MASE and better mean rank; robust, scale-free, 
 from __future__ import annotations
 
 import warnings
+from math import isfinite
 from typing import Callable, Dict, List, Optional
 
 import numpy as np
@@ -26,33 +27,61 @@ warnings.filterwarnings("ignore")
 
 
 # --------------------------------------------------------------------------- #
-def _mase(y_true, y_pred, y_train, sp: int) -> float:
-    y_true, y_pred, y_train = map(
-        lambda a: np.asarray(a, float).ravel(), (y_true, y_pred, y_train)
-    )
+def _mase(y_true, y_pred, y_train, sp: int) -> float | None:
+    y_true = np.asarray(y_true, float).ravel()
+    y_train = np.asarray(y_train, float).ravel()
+    y_pred = np.asarray(y_pred, float)
+    # Accept a Series or a single-column frame, never a broadcast or a truncated horizon.
+    if y_pred.shape == (len(y_true), 1):
+        y_pred = y_pred[:, 0]
+    if not y_true.size or y_pred.shape != y_true.shape or y_train.size < 2:
+        return None
+    if not all(np.isfinite(a).all() for a in (y_true, y_pred, y_train)):
+        return None
     denom = (
         np.mean(np.abs(y_train[sp:] - y_train[:-sp]))
         if len(y_train) > sp
         else np.mean(np.abs(np.diff(y_train))) or 1e-8
     )
-    return float(np.mean(np.abs(y_true - y_pred)) / (denom + 1e-12))
+    if not isfinite(denom):
+        return None
+    score = float(np.mean(np.abs(y_true - y_pred)) / (denom + 1e-12))
+    return score if isfinite(score) else None
 
 
-def _crps_from_quantiles(y_true, qdf: pd.DataFrame, levels: List[float]) -> float:
+def _crps_from_quantiles(
+    y_true, qdf: pd.DataFrame, levels: list[float]
+) -> float | None:
     """Empirical CRPS via the quantile (pinball) decomposition: CRPS ~= 2 * mean_k pinball_k."""
     y = np.asarray(y_true, float).ravel()
+    if not levels or not y.size or len(qdf) != len(y) or not np.isfinite(y).all():
+        return None
     tot = 0.0
     for a in levels:
         col = [c for c in qdf.columns if abs(c[-1] - a) < 1e-6]
         if not col:
-            continue
-        q = np.asarray(qdf[col[0]], float).ravel()[: len(y)]
+            # A missing quantile is not a zero pinball loss.
+            return None
+        q = np.asarray(qdf[col[0]], float).ravel()
+        if q.shape != y.shape or not np.isfinite(q).all():
+            return None
         diff = y - q
         tot += np.mean(np.where(diff >= 0, a * diff, (a - 1) * diff))
-    return float(2.0 * tot / max(len(levels), 1))
+    score = float(2.0 * tot / len(levels))
+    return score if isfinite(score) else None
+
+
+def _round_score(value: float | None) -> float | None:
+    """Keep four-decimal reporting without turning a small error into a perfect score."""
+    if value is None or not isfinite(value):
+        return None
+    rounded = round(value, 4)
+    return value if rounded == 0 else rounded
 
 
 def _split(y: pd.Series, h: int):
+    if not 0 < h < len(y):
+        raise ValueError("Expected a non-empty horizon and training series")
     return y.iloc[:-h], y.iloc[-h:]
 
 
@@ -71,8 +100,7 @@ def evaluate_config(
     ytr, yte = _split(y, h)
     fc = build_forecaster(recipe)
     fc.fit(ytr, fh=fh)
-    pred = np.asarray(fc.predict(), float).ravel()[:h]
-    mase = _mase(yte, pred, ytr, sp)
+    mase = _mase(yte, fc.predict(), ytr, sp)
     crps = None
     if recipe.get("conformal"):
         try:
@@ -80,10 +108,7 @@ def evaluate_config(
             crps = _crps_from_quantiles(yte, q, list(quantile_levels))
         except Exception:
             crps = None
-    return {
-        "mase": round(mase, 4),
-        "crps": (round(crps, 4) if crps is not None else None),
-    }
+    return {"mase": mase, "crps": crps}
 
 
 def seasonal_naive_scores(
@@ -97,8 +122,7 @@ def seasonal_naive_scores(
     ytr, yte = _split(y, h)
     base = NaiveForecaster(strategy="last", sp=sp if sp > 1 else 1)
     base.fit(ytr, fh=fh)
-    pred = np.asarray(base.predict(), float).ravel()[:h]
-    mase = _mase(yte, pred, ytr, sp)
+    mase = _mase(yte, base.predict(), ytr, sp)
     try:
         cf = ConformalIntervals(
             NaiveForecaster(strategy="last", sp=sp if sp > 1 else 1)
@@ -110,15 +134,25 @@ def seasonal_naive_scores(
         )
     except Exception:
         crps = None
-    return {
-        "mase": round(mase, 4),
-        "crps": (round(crps, 4) if crps is not None else None),
-    }
+    return {"mase": mase, "crps": crps}
 
 
-def _geomean(vals: List[float]) -> Optional[float]:
-    vals = [v for v in vals if v is not None and v > 0]
-    return round(float(np.exp(np.mean(np.log(vals)))), 4) if vals else None
+def _normalize(score: float | None, baseline: float | None) -> float | None:
+    if score is None or not isfinite(score):
+        return None
+    if baseline is None or not isfinite(baseline) or baseline <= 0:
+        return None
+    ratio = score / baseline
+    return ratio if isfinite(ratio) else None
+
+
+def _geomean(vals: list[float | None]) -> float | None:
+    vals = [v for v in vals if v is not None and isfinite(v) and v >= 0]
+    if not vals:
+        return None
+    if 0 in vals:
+        return 0.0
+    return _round_score(float(np.exp(np.mean(np.log(vals)))))
 
 
 def evaluate_recipe(
@@ -134,7 +168,8 @@ def evaluate_recipe(
     from ..engine import composition as C
 
     bf = lambda r: C.build_forecaster(r, store)
-    rows, n_mase, n_crps = [], [], []
+    rows = []
+    ratios = {"norm_mase": [], "norm_crps": []}
     for i, cfg in enumerate(configs):
         y = pd.Series(np.asarray(cfg["y"], float))
         sn = (
@@ -143,26 +178,20 @@ def evaluate_recipe(
             else seasonal_naive_scores(y, fh=cfg["fh"], sp=cfg["sp"])
         )
         sc = evaluate_config(bf, recipe, y, fh=cfg["fh"], sp=cfg["sp"])
-        nm = round(sc["mase"] / sn["mase"], 4) if sn["mase"] else None
-        nc = round(sc["crps"] / sn["crps"], 4) if (sc["crps"] and sn["crps"]) else None
-        rows.append(
-            {
-                "config": cfg["name"],
-                "mase": sc["mase"],
-                "crps": sc["crps"],
-                "norm_mase": nm,
-                "norm_crps": nc,
-            }
-        )
-        if nm:
-            n_mase.append(nm)
-        if nc:
-            n_crps.append(nc)
+        # Round only the report, not the inputs to normalization or aggregation.
+        row = {"config": cfg["name"]}
+        for metric in ("mase", "crps"):
+            key = f"norm_{metric}"
+            ratio = _normalize(sc[metric], sn.get(metric))
+            ratios[key].append(ratio)
+            row[metric] = _round_score(sc[metric])
+            row[key] = _round_score(ratio)
+        rows.append(row)
     return {
         "per_config": rows,
         "agg": {
-            "geomean_norm_mase": _geomean(n_mase),
-            "geomean_norm_crps": _geomean(n_crps),
+            "geomean_norm_mase": _geomean(ratios["norm_mase"]),
+            "geomean_norm_crps": _geomean(ratios["norm_crps"]),
             "n_configs": len(configs),
         },
     }
