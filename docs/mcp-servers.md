@@ -135,6 +135,13 @@ Source: [`src/servers/tsfm/main.py`](../src/servers/tsfm/main.py).
 | `get_run` | `run_id` | Fetch a standalone recipe run by `run_id`. |
 | `list_runs` | `asset_id?` | List run records and plans, optionally filtered by asset. |
 
+`evaluate` computes the geometric mean separately for normalized MASE and CRPS.
+A zero error against a positive baseline makes that metric's mean zero.
+Missing scores (including incomplete quantiles) and zero or missing baselines
+give a `null` ratio, excluded from the mean. If no ratios remain, the mean is
+`null`. Small positive errors retain extra precision when rounding to four
+decimal places would make them zero.
+
 ## vibration — 8 tools
 
 Source: [`src/servers/vibration/main.py`](../src/servers/vibration/main.py).

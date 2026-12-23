@@ -38,18 +38,31 @@ def _mase(y_true, y_pred, y_train, sp: int) -> float:
     return float(np.mean(np.abs(y_true - y_pred)) / (denom + 1e-12))
 
 
-def _crps_from_quantiles(y_true, qdf: pd.DataFrame, levels: List[float]) -> float:
+def _crps_from_quantiles(
+    y_true, qdf: pd.DataFrame, levels: list[float]
+) -> float | None:
     """Empirical CRPS via the quantile (pinball) decomposition: CRPS ~= 2 * mean_k pinball_k."""
     y = np.asarray(y_true, float).ravel()
+    if not levels or len(qdf) < len(y):
+        return None
     tot = 0.0
     for a in levels:
         col = [c for c in qdf.columns if abs(c[-1] - a) < 1e-6]
         if not col:
-            continue
+            # A missing quantile is not a zero pinball loss.
+            return None
         q = np.asarray(qdf[col[0]], float).ravel()[: len(y)]
         diff = y - q
         tot += np.mean(np.where(diff >= 0, a * diff, (a - 1) * diff))
-    return float(2.0 * tot / max(len(levels), 1))
+    return float(2.0 * tot / len(levels))
+
+
+def _round_score(value: float | None) -> float | None:
+    """Keep four-decimal reporting without turning a small error into a perfect score."""
+    if value is None:
+        return None
+    rounded = round(value, 4)
+    return value if rounded == 0 else rounded
 
 
 def _split(y: pd.Series, h: int):
@@ -80,10 +93,7 @@ def evaluate_config(
             crps = _crps_from_quantiles(yte, q, list(quantile_levels))
         except Exception:
             crps = None
-    return {
-        "mase": round(mase, 4),
-        "crps": (round(crps, 4) if crps is not None else None),
-    }
+    return {"mase": _round_score(mase), "crps": _round_score(crps)}
 
 
 def seasonal_naive_scores(
@@ -110,15 +120,22 @@ def seasonal_naive_scores(
         )
     except Exception:
         crps = None
-    return {
-        "mase": round(mase, 4),
-        "crps": (round(crps, 4) if crps is not None else None),
-    }
+    return {"mase": _round_score(mase), "crps": _round_score(crps)}
 
 
-def _geomean(vals: List[float]) -> Optional[float]:
-    vals = [v for v in vals if v is not None and v > 0]
-    return round(float(np.exp(np.mean(np.log(vals)))), 4) if vals else None
+def _normalize(score: float | None, baseline: float | None) -> float | None:
+    if score is None or baseline is None or baseline == 0:
+        return None
+    return _round_score(score / baseline)
+
+
+def _geomean(vals: list[float | None]) -> float | None:
+    vals = [v for v in vals if v is not None and v >= 0]
+    if not vals:
+        return None
+    if 0 in vals:
+        return 0.0
+    return _round_score(float(np.exp(np.mean(np.log(vals)))))
 
 
 def evaluate_recipe(
@@ -134,7 +151,7 @@ def evaluate_recipe(
     from ..engine import composition as C
 
     bf = lambda r: C.build_forecaster(r, store)
-    rows, n_mase, n_crps = [], [], []
+    rows = []
     for i, cfg in enumerate(configs):
         y = pd.Series(np.asarray(cfg["y"], float))
         sn = (
@@ -143,26 +160,20 @@ def evaluate_recipe(
             else seasonal_naive_scores(y, fh=cfg["fh"], sp=cfg["sp"])
         )
         sc = evaluate_config(bf, recipe, y, fh=cfg["fh"], sp=cfg["sp"])
-        nm = round(sc["mase"] / sn["mase"], 4) if sn["mase"] else None
-        nc = round(sc["crps"] / sn["crps"], 4) if (sc["crps"] and sn["crps"]) else None
         rows.append(
             {
                 "config": cfg["name"],
                 "mase": sc["mase"],
                 "crps": sc["crps"],
-                "norm_mase": nm,
-                "norm_crps": nc,
+                "norm_mase": _normalize(sc["mase"], sn["mase"]),
+                "norm_crps": _normalize(sc["crps"], sn.get("crps")),
             }
         )
-        if nm:
-            n_mase.append(nm)
-        if nc:
-            n_crps.append(nc)
     return {
         "per_config": rows,
         "agg": {
-            "geomean_norm_mase": _geomean(n_mase),
-            "geomean_norm_crps": _geomean(n_crps),
+            "geomean_norm_mase": _geomean([row["norm_mase"] for row in rows]),
+            "geomean_norm_crps": _geomean([row["norm_crps"] for row in rows]),
             "n_configs": len(configs),
         },
     }
