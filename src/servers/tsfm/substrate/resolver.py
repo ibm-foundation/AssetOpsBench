@@ -10,6 +10,8 @@ from __future__ import annotations
 import importlib
 from typing import Any, List, Optional
 
+from . import sktime_fixes
+
 # task_id  ->  sktime scitype (the standardization rides on sktime's taxonomy)
 TASK_TO_SCITYPE = {
     "tsfm_forecasting": "forecaster",  # incl. global_forecaster (foundation models)
@@ -114,7 +116,9 @@ def _import_target(path: str):
     if path not in ALLOWED_CLASSES and path not in extra - {""}:
         raise ValueError(f"'{path}' is not an allowed estimator class; use a catalog model_id")
     module, name = path.rsplit(".", 1)
-    target = getattr(importlib.import_module(module), name)
+    imported = importlib.import_module(module)
+    sktime_fixes.apply(imported)
+    target = getattr(imported, name)
     if not isinstance(target, type):
         raise TypeError("estimator target must be an estimator class")
     root = path.split(".", 1)[0]
