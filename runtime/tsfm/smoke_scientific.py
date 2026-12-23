@@ -20,6 +20,7 @@ def main() -> None:
     import pandas as pd
     import pywt
     import seaborn as sns
+    import torch
     from scipy import signal, stats
     from sklearn.ensemble import GradientBoostingRegressor
     from sklearn.kernel_ridge import KernelRidge
@@ -27,6 +28,8 @@ def main() -> None:
     from sklearn.model_selection import GroupKFold
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
+    from sktime.forecasting.ttm import TinyTimeMixerForecaster
+    from sktime.libs.granite_ttm import TinyTimeMixerConfig, TinyTimeMixerForPrediction
     from statsmodels.tsa.holtwinters import ExponentialSmoothing
     from threadpoolctl import threadpool_limits
 
@@ -67,8 +70,23 @@ def main() -> None:
         fig.savefig(root / "plot.png")
         plt.close(fig)
         assert (root / "plot.png").stat().st_size > 0
+
+        # Exercise the Transformers and Accelerate loading path without Hub access.
+        torch.manual_seed(7)
+        config = TinyTimeMixerConfig(
+            context_length=32, prediction_length=4, num_layers=1, use_decoder=False
+        )
+        checkpoint = root / "ttm"
+        TinyTimeMixerForPrediction(config).save_pretrained(checkpoint)
+        forecaster = TinyTimeMixerForecaster(
+            model_path=str(checkpoint), fit_strategy="zero-shot", device="cpu"
+        )
+        prediction = forecaster.fit(frame["wave"]).predict(fh=[1, 2, 3, 4])
+        assert prediction.shape == (4,) and np.isfinite(prediction).all()
+
     packages = ["numpy", "pandas", "scipy", "scikit-learn", "statsmodels",
-                "matplotlib", "seaborn", "joblib", "threadpoolctl", "PyWavelets"]
+                "matplotlib", "seaborn", "joblib", "threadpoolctl", "PyWavelets",
+                "sktime", "torch", "transformers", "accelerate"]
     print(json.dumps({"status": "passed", "packages": {
         name: importlib.metadata.version(name) for name in packages
     }}, sort_keys=True))

@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-tsfm = ["sktime==1.2.0", "statsmodels>=0.14", "PyWavelets>=1.4", "pyod>=3.0", "torch==2.13.0", "transformers==5.10.1", "accelerate==1.12.0", "sentencepiece>=0.2", "einops>=0.8", "seaborn==0.13.2"]
+tsfm = ["sktime==1.2.0", "statsmodels>=0.14", "PyWavelets>=1.4", "pyod>=3.0", "torch==2.13.0", "transformers==5.25.0", "accelerate==1.16.0", "sentencepiece>=0.2", "einops>=0.8", "seaborn==0.13.2"]
 
 [project.scripts]
 aob-mcp-server = "servers.http:main"

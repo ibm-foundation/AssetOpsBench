@@ -11,6 +11,7 @@ annotated-types==0.8.0
 anyio==4.16.0
     # via
     #   httpx
+    #   httpx2
     #   mcp
     #   openai
     #   sse-starlette
@@ -72,6 +73,7 @@ fsspec==2026.9.0
 h11==0.16.0
     # via
     #   httpcore
+    #   httpcore2
     #   uvicorn
 hf-xet==1.8.0
     # via huggingface-hub
@@ -79,16 +81,19 @@ htmldate==1.11.0
     # via trafilatura
 httpcore==1.0.9
     # via httpx
+httpcore2==2.18.1
+    # via httpx2
 httpx==0.28.1
     # via
-    #   huggingface-hub
     #   litellm
     #   mcp
     #   openai
     #   stirrup
 httpx-sse==0.4.3
     # via mcp
-huggingface-hub==1.33.0
+httpx2==2.18.1
+    # via huggingface-hub
+huggingface-hub==2.8.0
     # via
     #   -c agents/stirrup_agent/scientific-constraints.txt
     #   tokenizers
@@ -96,6 +101,7 @@ idna==3.20
     # via
     #   anyio
     #   httpx
+    #   httpx2
     #   requests
     #   yarl
 imageio==2.38.1
@@ -250,7 +256,7 @@ tiktoken==0.14.0
     # via litellm
 tld==0.13.2
     # via courlan
-tokenizers==0.22.2
+tokenizers==0.23.3
     # via
     #   -c agents/stirrup_agent/scientific-constraints.txt
     #   litellm
@@ -261,11 +267,16 @@ tqdm==4.70.1
     #   proglog
 trafilatura==2.3.1
     # via stirrup
+truststore==0.10.5
+    # via
+    #   httpcore2
+    #   httpx2
 typing-extensions==4.16.0
     # via
     #   aiohttp
     #   aiosignal
     #   anyio
+    #   httpx2
     #   huggingface-hub
     #   mcp
     #   openai
