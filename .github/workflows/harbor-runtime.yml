@@ -23,13 +23,17 @@ jobs:
           uv sync --locked --python 3.12
       - name: Domain regressions
         run: uv run pytest src/servers/wo/tests src/servers/iot/tests src/servers/utilities/tests src/servers/fmsr/tests src/servers/vibration/tests src/couchdb/tests -q -k 'not integration'
+      - name: Terminal MCP client, mocked and against local servers
+        run: |
+          uv run pytest tests/test_mcp_tool_client.py tests/test_mcp_tool_check.py tests/test_request_log.py -q
+          uv run python scripts/check_mcp_tool.py
       - name: Optional adapter regressions
         env:
           LITELLM_LOCAL_MODEL_COST_MAP: 'True'
         run: |
           uv venv .venv-harbor --python 3.12
           uv pip install --python .venv-harbor/bin/python --override agents/stirrup_agent/overrides.txt -r runtime/requirements-host.txt -r agents/stirrup_agent/requirements.txt pytest==9.0.2
-          .venv-harbor/bin/python -m pytest agents/stirrup_agent/tests -q
+          .venv-harbor/bin/python -m pytest agents/stirrup_agent/tests tests/test_mcp_tool_harbor.py -q
       - name: Lightweight runtime build
         run: docker build --pull --platform linux/amd64 -f runtime/base/Dockerfile -t assetopsbench/runtime:ci .
       - name: Agent database isolation and MCP exchange

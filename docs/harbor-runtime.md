@@ -108,7 +108,7 @@ See the [optional Stirrup adapter](../agents/stirrup_agent/README.md) for custom
 .venv-harbor/bin/harbor run -p /path/to/task -a oracle --jobs-dir /path/to/jobs
 ```
 
-The task supplies its instruction, environment, data/resources, reference solution and independent verifier. Use Harbor agents or the [native Stirrup adapter](../agents/stirrup_agent/README.md); the latter needs its separate image/dependencies.
+The task supplies its instruction, environment, data/resources, reference solution and independent verifier. Terminal agents such as Terminus-2 reach the MCP servers through [`mcp-tool`](mcp-tool.md). Use Harbor agents or the [native Stirrup adapter](../agents/stirrup_agent/README.md); the latter needs its separate image/dependencies.
 
 ## Task verification
 
