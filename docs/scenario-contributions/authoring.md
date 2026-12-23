@@ -1,6 +1,6 @@
 # Authoring a Harbor scenario
 
-Use Python 3.12 and the Harbor version pinned in `runtime/requirements-host.txt`. Keep the question, reference policy and runtime release version traceable. Build in a task repository, not this runtime checkout.
+Use Python 3.12 and the Harbor version pinned in `runtime/requirements-host.txt`. Keep the question, reference policy and runtime release version traceable. Build in a task repository, not this runtime checkout. The [example tasks](../../examples/tasks/README.md) are complete packages you can copy. They add a field level and an `authoring/` folder, as in Terminal-Bench-Science; both are optional.
 
 ```text
 tasks/<family>/<task-name>/

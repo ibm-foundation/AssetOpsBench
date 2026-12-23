@@ -8,4 +8,4 @@ Keep domain code under `src/servers` and data-loading code under `src/couchdb`. 
 
 Run the [staged release, data and environment checks](docs/secret-scanning.md#repository-configuration) and the [runtime tests](docs/harbor-runtime.md#verify-the-runtime) relevant to your changes. Sign off your commits with `git commit -s` (DCO). The project license, security policy and secret scanning still apply.
 
-For new industrial task proposals, use the [scenario contribution workflow](docs/scenario-contributions/README.md). Task packages remain separate from runtime PRs.
+For new industrial task proposals, use the [scenario contribution workflow](docs/scenario-contributions/README.md). Task packages remain separate from runtime PRs. The only exception is [`examples/tasks/`](examples/tasks/README.md), a small set of example tasks with generated data and public answers. It is not a place to submit new tasks.

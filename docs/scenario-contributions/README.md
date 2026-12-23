@@ -8,7 +8,7 @@ A maintainer records scope approval with the `proposal-approved` label on the is
 
 ## Build the task
 
-Use the [authoring guide](authoring.md) and the native [Harbor task format](https://docs.harborframework.com/tasks/overview). Submit task packages to a separately designated public task repository and link its task PR back to the approved proposal. This runtime repository's release guard continues to reject `tasks/` and dataset additions. Until a task repository is designated, contributors can build in their own public repository; do not put task packages into runtime PRs.
+Use the [authoring guide](authoring.md) and the native [Harbor task format](https://docs.harborframework.com/tasks/overview). Submit task packages to a separately designated public task repository and link its task PR back to the approved proposal. This runtime repository's release guard continues to reject `tasks/` and dataset additions. Until a task repository is designated, contributors can build in their own public repository; do not put task packages into runtime PRs. To see complete tasks first, or to copy one as a starting point, use the [example tasks](../../examples/tasks/README.md). They are the only task packages kept in this repository.
 
 Record the implementation repository, full commit SHA and task path in the proposal when available. The current validation workflow accepts public repositories only. It is not a route for restricted evaluation material. Publication of a task's reference programs or test files is a separate release decision; container isolation alone does not prevent internet discovery of publicly committed answers.
 
