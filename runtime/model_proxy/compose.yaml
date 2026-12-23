@@ -1,0 +1,34 @@
+# Adds the model proxy to a task's Compose project. It expects an internal network named `agent`
+# and an agent service named `main`, as in runtime/isolation/compose.yaml.
+services:
+  main:
+    depends_on:
+      model-proxy: {condition: service_healthy}
+  model-proxy:
+    image: ${AOB_MODEL_PROXY_IMAGE:-assetopsbench/model-proxy:latest}
+    user: "1001:1001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    environment:
+      MODEL_PROXY_UPSTREAM: ${MODEL_PROXY_UPSTREAM:?Set the provider base URL, such as https://provider.example/v1}
+      MODEL_PROXY_MODEL: ${MODEL_PROXY_MODEL:?Set the model name exactly as the provider expects it}
+      MODEL_PROXY_KEY: ${MODEL_PROXY_KEY:?Set the provider key}
+      MODEL_PROXY_TIMEOUT: ${MODEL_PROXY_TIMEOUT:-600}
+      MODEL_PROXY_LOG: /var/log/model-proxy/requests.jsonl
+    sysctls:
+      net.ipv4.ip_forward: "0"
+      net.ipv6.conf.all.forwarding: "0"
+    networks: [agent, model-out]
+    volumes: ["model-proxy-log:/var/log/model-proxy"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+networks:
+  agent: {internal: true}
+  # Only the proxy joins this network. It is the one way out of the project.
+  model-out: {}
+volumes:
+  model-proxy-log:
