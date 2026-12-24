@@ -147,10 +147,14 @@ class CouchClient:
         Reproducible across a benchmark run because allocation is sequential and
         seeded by `reset`. For fully fixed ids, callers may pass an explicit wonum
         to create_workorder instead.
+
+        The counter is a `_local/` doc, because the database's validation function
+        accepts only work orders. CouchDB doesn't check the revision of `_local/`
+        docs, so the number may already be taken: create_workorder tries the next one.
         """
-        cid = f"counter:{site_id.upper()}"
+        cid = f"_local/counter:{site_id.upper()}"
         for _ in range(5):  # retry on write conflict
-            doc = await self.get(cid) or {"_id": cid, "type": "counter", "value": 1000}
+            doc = await self.get(cid) or {"_id": cid, "value": 1000}
             doc["value"] = int(doc["value"]) + 1
             try:
                 await self.put(doc)
