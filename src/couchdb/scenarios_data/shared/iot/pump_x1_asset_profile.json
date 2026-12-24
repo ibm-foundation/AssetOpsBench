@@ -1,0 +1,24 @@
+[
+ {
+  "assetnum": "PUMP-X1",
+  "description": "Synthetic pump fixture for sensor-dropout scenarios (no real plant data)",
+  "siteid": "MAIN",
+  "orgid": "SYNTHPLANT",
+  "status": "OPERATING",
+  "assettype": "PUMP",
+  "serialnum": null,
+  "manufacturer": null,
+  "vendor": null,
+  "priority": null,
+  "installdate": null,
+  "changedate": null,
+  "location": "MAIN-PUMP-X1",
+  "parent": null,
+  "vintage": null,
+  "sensors": [
+   "PUMP-X1 Discharge Pressure",
+   "PUMP-X1 Motor Winding Temperature",
+   "PUMP-X1 Vibration RMS"
+  ]
+ }
+]

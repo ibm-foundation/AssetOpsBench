@@ -1,0 +1,4 @@
+{
+    "iot": "shared/iot/pump_x1_sensor_dropout.json",
+    "asset": "shared/iot/pump_x1_asset_profile.json"
+}

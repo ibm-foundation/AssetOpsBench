@@ -1,0 +1,19 @@
+[
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T04:00:00", "PUMP-X1 Motor Winding Temperature": 71.0, "PUMP-X1 Discharge Pressure": 6.92, "PUMP-X1 Vibration RMS": 2.41},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T04:30:00", "PUMP-X1 Motor Winding Temperature": 71.25, "PUMP-X1 Discharge Pressure": 7.05, "PUMP-X1 Vibration RMS": 2.48},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T05:00:00", "PUMP-X1 Motor Winding Temperature": 71.5, "PUMP-X1 Discharge Pressure": 6.98, "PUMP-X1 Vibration RMS": 2.52},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T05:30:00", "PUMP-X1 Motor Winding Temperature": 71.75, "PUMP-X1 Discharge Pressure": 7.01, "PUMP-X1 Vibration RMS": 2.47},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T06:00:00", "PUMP-X1 Motor Winding Temperature": 72.0, "PUMP-X1 Discharge Pressure": 6.95, "PUMP-X1 Vibration RMS": 2.55},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T06:30:00", "PUMP-X1 Motor Winding Temperature": 72.25, "PUMP-X1 Discharge Pressure": 7.03, "PUMP-X1 Vibration RMS": 2.61},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T07:00:00", "PUMP-X1 Motor Winding Temperature": 72.5, "PUMP-X1 Discharge Pressure": 6.99, "PUMP-X1 Vibration RMS": 2.66},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T07:30:00", "PUMP-X1 Motor Winding Temperature": 72.75, "PUMP-X1 Discharge Pressure": 7.04, "PUMP-X1 Vibration RMS": 2.83},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T08:00:00", "PUMP-X1 Motor Winding Temperature": 73.0, "PUMP-X1 Discharge Pressure": null},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T08:30:00", "PUMP-X1 Motor Winding Temperature": 73.25, "PUMP-X1 Discharge Pressure": null},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T09:00:00", "PUMP-X1 Motor Winding Temperature": 73.5, "PUMP-X1 Discharge Pressure": null},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T09:30:00", "PUMP-X1 Motor Winding Temperature": 73.75, "PUMP-X1 Discharge Pressure": null},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T10:00:00", "PUMP-X1 Motor Winding Temperature": 74.0, "PUMP-X1 Discharge Pressure": null},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T10:30:00", "PUMP-X1 Motor Winding Temperature": 74.25, "PUMP-X1 Discharge Pressure": null},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T11:00:00", "PUMP-X1 Motor Winding Temperature": 74.5, "PUMP-X1 Discharge Pressure": null},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T11:30:00", "PUMP-X1 Motor Winding Temperature": 74.75, "PUMP-X1 Discharge Pressure": null},
+{"asset_id": "PUMP-X1", "timestamp": "2020-06-03T12:00:00", "PUMP-X1 Motor Winding Temperature": 75.0, "PUMP-X1 Discharge Pressure": null}
+]
