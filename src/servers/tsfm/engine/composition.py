@@ -516,7 +516,10 @@ def run_tabular_recipe(
     metric, score = None, None
     if task == "tsfm_clustering":
         from sklearn.metrics import silhouette_score
+        from sklearn.preprocessing import StandardScaler
 
+        # Features differ in scale by orders of magnitude; without this the largest one decides.
+        F = StandardScaler().fit_transform(F)
         labels = (
             est.fit_predict(F) if hasattr(est, "fit_predict") else est.fit(F).predict(F)
         )
