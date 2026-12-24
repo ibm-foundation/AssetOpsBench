@@ -1,0 +1,24 @@
+{
+  "policy_version": "2026.12.1",
+  "description": "Limits and gates for releasing an offline profile. Budgets are operator choices, not measurements.",
+  "timeouts_seconds": {
+    "default": 180,
+    "case_factor": {"missing_values": 2, "full_horizon": 2, "large": 3},
+    "family": {}
+  },
+  "memory_limit_mb": null,
+  "benchmark": {
+    "smoke": {"warmups": 0, "repetitions": 1, "timeout_factor": 1, "workloads": ["small"]},
+    "full": {"warmups": 1, "repetitions": 20, "timeout_factor": 10, "workloads": ["small", "medium", "large"]}
+  },
+  "budgets": {
+    "mcp_call_median_seconds": 60,
+    "peak_memory_mb": 8192,
+    "over_budget": "warn"
+  },
+  "gates": {
+    "require_benchmark": true,
+    "quality_fail_blocks": true,
+    "waivers": {}
+  }
+}

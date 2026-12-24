@@ -9,7 +9,7 @@ References:
 - [Public task-family and asset coverage](public-coverage.md) — pinned public releases, counting units and taxonomy.
 - [MCP tools](mcp-servers.md) — all 79 tools and server configuration.
 - [TSFM model catalogue](tsfm-model-catalogue.md) — cards, custom catalogues, adding models and adapters.
-- [Offline TSFM image](tsfm-offline-image.md) — profiles, pinned weights and package locks.
+- [Offline TSFM image](tsfm-offline-image.md) — pinned weights, pre-flight, benchmarks and release rules.
 - [Optional Stirrup adapter](../agents/stirrup_agent/README.md) — image, options, output roots and spill.
 - [Contributing](../CONTRIBUTING.md) · [Secret scanning](secret-scanning.md) · [Acknowledgments](acknowledgments.md).
 
