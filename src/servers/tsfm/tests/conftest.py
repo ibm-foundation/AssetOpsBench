@@ -42,7 +42,7 @@ def _seed_into(store):
     """Load the shipped model_catalog seed into a store (test-only)."""
     from ..stores import model_store
 
-    for doc in json.load(open(os.path.join(_SEEDS, "model_catalog.json"))):
+    for doc in json.load(open(os.path.join(_SEEDS, "model_catalog.json")))["models"]:
         doc.setdefault("_id", f"model:{doc['model_id']}")
         store.put(model_store.collection_name(), doc)
     return store

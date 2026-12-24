@@ -228,6 +228,7 @@ class ResolveResult(BaseModel):
     sktime_class: Optional[str] = None
     training_regime: Optional[str] = None
     weights_from: Optional[str] = None
+    weights_available: Optional[bool] = None  # None: this runtime has no model inventory
 
 class DomainsResult(BaseModel):
     domains: dict
@@ -257,6 +258,7 @@ class ModelDescription(BaseModel):
     context_length: Optional[int]
     domain: Optional[str]
     tags: List[str] = []
+    operational: Optional[dict] = None  # measured cost, when the operator publishes it
 
 
 class DescribeModelsResult(BaseModel):

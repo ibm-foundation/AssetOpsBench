@@ -8,6 +8,7 @@ Pointer index: weights live at artifact_path / hf_repo / remote_endpoint / model
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from datetime import datetime, timezone
@@ -306,6 +307,31 @@ def _require_model_path_param(sktime_class: str, base_model_id: str) -> None:
     )
 
 
+def _checkpoint_record(path: str) -> dict:
+    """Identify a trial-local checkpoint: where it is and what it contains.
+
+    A path that exists must be inside the data roots, so a card cannot point at another
+    service's files. One that does not exist yet is recorded as unverified.
+    """
+    from ..io import refs
+
+    if "://" in path or ".." in path.replace("\\", "/").split("/"):
+        raise ValueError("checkpoint_path must be a plain local path without '..'")
+    if not os.path.exists(path):
+        return {"path": path, "verified": False}
+    real = refs._path(path)
+    files = [real] if os.path.isfile(real) else sorted(
+        os.path.join(d, f) for d, _, names in os.walk(real) for f in names
+    )
+    digest = hashlib.sha256()
+    for name in files:
+        refs._path(name)  # a link inside the checkpoint must not lead out either
+        with open(name, "rb") as handle:
+            content = hashlib.file_digest(handle, "sha256").hexdigest()
+        digest.update(f"{os.path.relpath(name, real)}\0{content}\n".encode())
+    return {"path": path, "verified": True, "sha256": digest.hexdigest(), "files": len(files)}
+
+
 def register_finetuned(
     store,
     *,
@@ -340,7 +366,12 @@ def register_finetuned(
     #   ThetaForecaster.__init__() got an unexpected keyword argument 'model_path'
     _require_model_path_param(sktime_class, base_model_id)
 
+    existing = get_model(store, model_id)
+    if existing and existing.get("provenance") != "finetuned":
+        raise ValueError(f"'{model_id}' is an existing catalog model; choose another model_id")
+
     params = {**(base.get("params") or {}), "model_path": checkpoint_path}
+    params.pop("revision", None)  # names a revision of the base repository, not of this path
     # A checkpoint card SERVES: load the fine-tuned weights and predict. It must not train again.
     # sktime's TTM defaults to fit_strategy="minimal", which fine-tunes - so an unpinned checkpoint
     # card would fine-tune the already-fine-tuned weights on every fit.
@@ -370,6 +401,12 @@ def register_finetuned(
             "domain": domain,
             "description": description,
             "created_by": "agent.tsfm.finetune",
+            "checkpoint_record": {
+                **_checkpoint_record(checkpoint_path),
+                "parent_model_id": base_model_id,
+                "parent_checkpoint": base.get("checkpoint")
+                or (base.get("params") or {}).get("model_path"),
+            },
         },
         overwrite=overwrite,
     )

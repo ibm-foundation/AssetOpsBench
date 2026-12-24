@@ -65,6 +65,7 @@ from .io import refs
 from .reasoning import dataquality as _dq
 from .reasoning import patterns, profile
 from .stores import model_store
+from .substrate import inventory, operational
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 from .config import PLANS_COLLECTION, RUNS_COLLECTION
@@ -499,7 +500,8 @@ def describe_models(model_ids: List[str]) -> Union[DescribeModelsResult, ErrorRe
     The by-id detail lookup that pairs with `list_models` / `find_models` (the model-side mirror
     of `describe_features`). For each id it returns a trimmed view — description, family,
     `sktime_class`, `context_length`, domain and tags — rather than the full card. Ids not in the
-    catalog are reported separately rather than raising an error.
+    catalog are reported separately rather than raising an error. `operational` holds measured
+    latency and memory with the hardware they were measured on, when the operator provides them.
 
     Args:
         model_ids: The model ids to describe. Discover valid ids with `list_models` /
@@ -525,6 +527,7 @@ def describe_models(model_ids: List[str]) -> Union[DescribeModelsResult, ErrorRe
                         context_length=card.get("context_length"),
                         domain=card.get("domain"),
                         tags=card.get("tags", []),
+                        operational=operational.for_card(card),
                     )
                 )
             else:
@@ -682,7 +685,7 @@ def model_template() -> ModelTemplateResult:
             "context_length / prediction_length must be >= 0",
         ],
         example={
-            "model_id": "chronos_t5_small",
+            "model_id": "my_chronos_t5_small",
             "description": "Chronos T5 small zero-shot forecaster",
             "task_ids": ["tsfm_forecasting"],
             "sktime_class": "sktime.forecasting.chronos.ChronosForecaster",
@@ -715,7 +718,8 @@ def register_finetuned(
 
     Args:
         model_id: Id for the new fine-tuned card.
-        checkpoint_path: Fine-tuned weights path; becomes `params.model_path`.
+        checkpoint_path: Fine-tuned weights path; becomes `params.model_path`. An existing
+            path must be inside the allowed data directories, and its checksum is recorded.
         base_model_id: Existing base card id whose wrapper/params are inherited.
         context_length: Tuned input window.
         prediction_length: Tuned forecast horizon.
@@ -888,7 +892,8 @@ def resolve_model(model_id: str) -> Union[ResolveResult, ErrorResult]:
     """Check the estimator import and declared dependencies for a model card.
 
     Reports the configured weight source, if any. Does NOT download weights or fit.
-    A successful check does not verify that the weights are available.
+    `weights_available` says whether the pinned checkpoint is provisioned in this runtime; when
+    it is null, a successful check does not verify that the weights are available.
 
     Args:
         model_id: Id of the card to check. Use `list_models` to discover valid ids.
@@ -909,6 +914,7 @@ def resolve_model(model_id: str) -> Union[ResolveResult, ErrorResult]:
     params = card.get("params") or {}
     weights_from = (
         params.get("model_path")
+        or params.get("checkpoint_path")
         or card.get("hf_repo")
         or card.get("model_checkpoint")
         or card.get("artifact_path")
@@ -950,8 +956,16 @@ def resolve_model(model_id: str) -> Union[ResolveResult, ErrorResult]:
                     f"{', '.join(missing)}.{hint}")[:300],
         )
 
+    available, problem = inventory.check(card)
+    if available is False:
+        return ResolveResult(
+            model_id=model_id, resolvable=False, sktime_class=sk, training_regime=regime,
+            weights_from=weights_from, weights_available=False,
+            reason=f"weights are not available offline: {problem}"[:300],
+        )
+
     return ResolveResult(
-        model_id=model_id, resolvable=True, sktime_class=sk,
+        model_id=model_id, resolvable=True, sktime_class=sk, weights_available=available,
         training_regime=regime, weights_from=weights_from or "none (classical; fit from series)",
         reason="importable sktime_class + params, soft deps satisfied; weights load lazily at fit",
     )
@@ -1493,6 +1507,9 @@ def recipe_template() -> RecipeTemplateResult:
             "`model_id` must exist in the catalog; run_recipe errors if it does not",
             "run_tabular_recipe extracts FLOps features first, then fits `estimator`; omit "
             "label_column for clustering",
+            'an embedding card (usage_modes "embedding_transform") goes in the transforms of a '
+            'tabular recipe, e.g. {"transforms": [{"model_id": "<embedding card>"}]}, never in '
+            "`estimator`",
             "the series itself is never in the recipe - it arrives via dataset_path",
         ],
         examples={

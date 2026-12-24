@@ -9,6 +9,10 @@ reset. Only an omitted ID selects the default manifest.
 
 Each key names a database. By default the loader rebuilds only collections
 with input documents. See ``--help`` for reuse and reset options.
+
+The TSFM model catalogue is validated completely before any database is changed.
+``--model-catalog FILE`` or ``AOB_MODEL_CATALOG`` replaces the manifest's catalogue;
+see docs/tsfm-model-catalogue.md.
 """
 
 import argparse
@@ -19,9 +23,10 @@ import os
 from dotenv import load_dotenv
 
 try:  # works as a package (python -m couchdb.init_data / imports)
-    from . import loader
+    from . import loader, tsfm_catalog
 except ImportError:  # works as a script (python3 /couchdb/init_data.py)
     import loader
+    import tsfm_catalog
 
 load_dotenv()
 
@@ -118,6 +123,53 @@ def reset(managed_only: bool = False) -> list:
 
 
 # --------------------------------------------------------------------------- #
+# TSFM model catalogue selection
+# --------------------------------------------------------------------------- #
+def _manifest_catalog(source, base_dir):
+    """The catalogue a manifest names. None when the source is an explicit empty list."""
+    if source == []:
+        return None
+    if source is None or (
+        isinstance(source, str) and source.strip().lower() in ("", "default", "bundled")
+    ):
+        return tsfm_catalog.read(tsfm_catalog.BUNDLED_CATALOG, "bundled")
+    key = tsfm_catalog.COLLECTION
+    items = loader.source_items(key, source, loader.collection_config(key), base_dir)
+    if len(items) == 1 and isinstance(items[0], str):
+        return tsfm_catalog.read(items[0], "manifest")
+    cards = []
+    for item in items:  # several files or inline cards: identify the combined list
+        cards += [item] if isinstance(item, dict) else tsfm_catalog.read(item, "manifest").models
+    return tsfm_catalog.Catalog(
+        "manifest", "manifest", tsfm_catalog.canonical_sha256(cards), cards
+    )
+
+
+def select_catalog(manifest: dict, base_dir=None, override: str = None):
+    """Pick the one catalogue to load, or None when this scenario does not use TSFM.
+
+    Order: ``override`` (--model-catalog), AOB_MODEL_CATALOG, the manifest, the bundled
+    catalogue. The first one present is the whole catalogue: nothing is merged, and a bad
+    file raises instead of falling through to the next. The environment variable is
+    usually set for a whole run, so it only applies to scenarios that load a catalogue.
+    """
+    requested = tsfm_catalog.COLLECTION in manifest
+    env = os.environ.get(tsfm_catalog.ENV_CATALOG, "").strip()
+    if override is not None:
+        catalog = tsfm_catalog.read(override, "cli")
+    elif env and requested:
+        catalog = tsfm_catalog.read(env, "environment")
+    elif requested:
+        catalog = _manifest_catalog(manifest[tsfm_catalog.COLLECTION], base_dir)
+    else:
+        if env:
+            logger.info("%s is set, but this manifest loads no model catalogue.",
+                        tsfm_catalog.ENV_CATALOG)
+        catalog = None
+    return tsfm_catalog.validate(catalog) if catalog else None
+
+
+# --------------------------------------------------------------------------- #
 # Load
 # --------------------------------------------------------------------------- #
 def init_data(
@@ -125,26 +177,54 @@ def init_data(
     force: bool = True,
     reset_first: bool = False,
     managed_only: bool = False,
+    model_catalog: str = None,
+    model_inventory: str = None,
+    provenance_out: str = None,
 ) -> dict:
     """Load a scenario's data (or the default) into CouchDB. Returns {collection: (db, n)}.
 
     Resolve the manifest before any writes. With ``reset_first=True``, reset all user
     databases or just the default manifest's databases if ``managed_only=True``.
     ``force`` independently controls whether to rebuild collections during the load.
+
+    ``model_catalog`` overrides the TSFM catalogue. ``model_inventory`` (or
+    TSFM_MODEL_INVENTORY) checks its active models against the provisioned weights. Both
+    checks also run before any write. ``provenance_out`` (or AOB_CATALOG_PROVENANCE)
+    records which catalogue and inventory were used, for the operator.
     """
     manifest, base_dir = _resolve_manifest(
         scenario_id
     )  # validate first (raises on unknown id)
+    catalog = select_catalog(manifest, base_dir, model_catalog)
+    inventory = None
+    inventory_path = model_inventory or os.environ.get(tsfm_catalog.ENV_INVENTORY, "").strip()
+    if catalog and inventory_path:
+        inventory = tsfm_catalog.load_inventory(inventory_path)
+        tsfm_catalog.check_inventory(catalog, inventory)
+    if catalog:
+        manifest = {**manifest, tsfm_catalog.COLLECTION: catalog.models}
+
     if reset_first:
         reset(managed_only=managed_only)
     results = {}
     for key, spec in manifest.items():
+        # An override replaces the catalogue, so its database is rebuilt even with --reuse.
+        replace = key == tsfm_catalog.COLLECTION and catalog and catalog.origin in (
+            "cli", "environment")
         results[key] = loader.load_collection(
-            key, spec, drop=force, base_dir=base_dir
+            key, spec, drop=bool(force or replace), base_dir=base_dir
         )  # database name = key
         logger.info(
             "Scenario %s: '%s' → %s (%d docs).", scenario_id, key, *results[key]
         )
+    if catalog:
+        record = tsfm_catalog.provenance(catalog, inventory, scenario_id)
+        logger.info("Model catalogue: %s %s (%s), sha256 %s.", catalog.catalog_id or "legacy list",
+                    catalog.catalog_version or "", catalog.origin, catalog.sha256)
+        out = provenance_out or os.environ.get("AOB_CATALOG_PROVENANCE", "").strip()
+        if out:
+            with open(out, "w", encoding="utf-8") as f:
+                json.dump(record, f, indent=2, sort_keys=True)
     return results
 
 
@@ -175,6 +255,21 @@ def main() -> None:
         action="store_true",
         help="Limit the reset step to databases named in the default manifest.",
     )
+    p.add_argument(
+        "--model-catalog",
+        metavar="FILE",
+        help="Local TSFM catalogue that replaces the manifest's. Takes precedence over AOB_MODEL_CATALOG.",
+    )
+    p.add_argument(
+        "--model-inventory",
+        metavar="FILE",
+        help="Offline inventory; every active model must be provisioned in it (default: TSFM_MODEL_INVENTORY).",
+    )
+    p.add_argument(
+        "--provenance-out",
+        metavar="FILE",
+        help="Write the catalogue and inventory identity here (default: AOB_CATALOG_PROVENANCE).",
+    )
     a = p.parse_args()
 
     if a.reset_only:
@@ -183,7 +278,9 @@ def main() -> None:
         return
 
     for key, (db, n) in init_data(
-        a.scenario, force=not a.reuse, reset_first=a.reset, managed_only=a.managed_only
+        a.scenario, force=not a.reuse, reset_first=a.reset, managed_only=a.managed_only,
+        model_catalog=a.model_catalog, model_inventory=a.model_inventory,
+        provenance_out=a.provenance_out,
     ).items():
         print(f"{key}\t{db}\t{n}")
 
