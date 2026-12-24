@@ -1,0 +1,36 @@
+# TSFM server with pinned model weights, for trials without network access. Build context: the
+# repository root. BASE_IMAGE is the runtime the profile names in provisioning.json:
+#   core-cpu            assetopsbench/runtime:tsfm           (Dockerfile)
+#   full-cpu and others assetopsbench/runtime:tsfm-extended  (Dockerfile.extended)
+ARG BASE_IMAGE=assetopsbench/runtime:tsfm
+
+# Packages no base image has (AutoARIMA's). --no-deps: nothing in the base may move.
+FROM ${BASE_IMAGE} AS runtime
+COPY runtime/tsfm/requirements.preloaded.hashed.txt /tmp/
+RUN pip install --no-cache-dir --no-deps --require-hashes -r /tmp/requirements.preloaded.hashed.txt && pip check
+
+FROM runtime AS weights
+ARG PROFILE=core-cpu
+ARG RUNTIME_VERSION=""
+COPY src/couchdb/__init__.py src/couchdb/tsfm_adapters.py src/couchdb/tsfm_catalog.py /build/src/couchdb/
+COPY src/couchdb/scenarios_data/shared/tsfm/model_catalog.json /build/src/couchdb/scenarios_data/shared/tsfm/
+COPY runtime/tsfm/provision_models.py runtime/tsfm/verify_inventory.py runtime/tsfm/provisioning.json runtime/tsfm/provisioning.lock.json /build/runtime/tsfm/
+# The only step with network access. It needs no token: gated and restricted models are
+# refused by the policy. A layer never contains a credential.
+RUN set -eu; cd /build; export PYTHONPATH=/build/src:/build AOB_RUNTIME_VERSION="${RUNTIME_VERSION}"; \
+    HF_HUB_OFFLINE=0 python -m runtime.tsfm.provision_models download --profile "${PROFILE}" \
+      --hf-home /opt/hf --inventory /opt/tsfm/inventory.json; \
+    python -m runtime.tsfm.provision_models catalog --profile "${PROFILE}" --out /opt/tsfm/model_catalog.json; \
+    find /opt/hf -name '*.lock' -delete; rm -rf /opt/hf/xet; \
+    python -m runtime.tsfm.verify_inventory --inventory /opt/tsfm/inventory.json --hf-home /opt/hf; \
+    chmod -R a-w,a+rX /opt/hf /opt/tsfm
+
+FROM runtime
+COPY --from=weights /opt/hf /opt/hf
+COPY --from=weights /opt/tsfm /opt/tsfm
+COPY src/servers/ /srv/src/servers/
+COPY src/couchdb/*.py src/couchdb/collections.json src/couchdb/_design_workorders.json /srv/src/couchdb/
+COPY runtime/tsfm/*.py runtime/tsfm/*.json /srv/runtime/tsfm/
+ENV PYTHONPATH=/srv/src:/srv TSFM_MODEL_INVENTORY=/opt/tsfm/inventory.json HF_MODULES_CACHE=/tmp/hf_modules
+WORKDIR /srv
+CMD ["python", "-m", "servers.http", "--server", "tsfm"]

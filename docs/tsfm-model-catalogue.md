@@ -1,8 +1,8 @@
 # TSFM model catalogue
 
-The TSFM server finds models through one catalogue of cards. The public catalogue is [`model_catalog.json`](../src/couchdb/scenarios_data/shared/tsfm/model_catalog.json), its format is [`model_catalog.schema.json`](../src/couchdb/scenarios_data/shared/tsfm/model_catalog.schema.json), and [`tsfm_catalog.py`](../src/couchdb/tsfm_catalog.py) enforces it.
+The TSFM server finds models through one catalogue of cards. The public catalogue is [`model_catalog.json`](../src/couchdb/scenarios_data/shared/tsfm/model_catalog.json), its format is [`model_catalog.schema.json`](../src/couchdb/scenarios_data/shared/tsfm/model_catalog.schema.json), and [`tsfm_catalog.py`](../src/couchdb/tsfm_catalog.py) enforces it. To put model weights in an image and to test them, see [the offline image guide](tsfm-offline-image.md).
 
-> **Verification status.** The cards were written from public repositories, configuration files and licences on 22 December 2026. The 55 models of the `full-cpu` image have been run on an arm64 CPU. The images and the checks are a separate change. The others have not been run, and no timing has been released. Commands below were **not executed** when this page was written unless it says so.
+> **Verification status.** The cards were written from public repositories, configuration files and licences on 22 December 2026. The 55 models of the `full-cpu` image have been run on an arm64 CPU, see [the offline image](tsfm-offline-image.md). The others have not been run, and no timing has been released. Commands below were **not executed** when this page was written unless it says so.
 
 ## Three parts with separate versions
 
@@ -117,7 +117,8 @@ Test a changed card again, even if the image is the same.
 1. Confirm the repository, commit, licence, context, horizon and input rules from the publisher. Leave unknown fields out.
 2. Find an adapter in `tsfm_adapters.py`. If there is none, add one as described below, or record a `candidates` entry with the reason.
 3. Add the card with `status: "experimental"`, and raise `catalog_version`.
-4. Run it on the target runtime before making the card active.
+4. Refresh the lock with `provision_models lock`, which reads public metadata only.
+5. Run it on the target runtime before making the card active.
 
 Keep benchmark scores, tuning advice, private paths and answers out of cards. Agents read every field.
 
@@ -139,4 +140,4 @@ To offer such a checkpoint to later trials, treat it as a new model: put it on a
 
 The catalogue before schema 1.0 was a bare list, and such files still load unchanged. Its single card, `ttm_96_28`, had three problems: it stated a context of 96 and a horizon of 28 while its repository's main branch is 512 and 96, it pinned no revision, and it left out `fit_strategy`, so the wrapper fine-tuned on every fit. The id is kept with corrected metadata and zero-shot behaviour. To repeat a result made with the old card, take the old file from the release that produced it and pass it with `--model-catalog`.
 
-[Run with Harbor](harbor-runtime.md) · [MCP tools](mcp-servers.md#tsfm--39-tools)
+[Offline image](tsfm-offline-image.md) · [Run with Harbor](harbor-runtime.md) · [MCP tools](mcp-servers.md#tsfm--39-tools)
