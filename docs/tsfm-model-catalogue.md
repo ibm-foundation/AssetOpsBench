@@ -2,7 +2,7 @@
 
 The TSFM server finds models through one catalogue of cards. The public catalogue is [`model_catalog.json`](../src/couchdb/scenarios_data/shared/tsfm/model_catalog.json), its format is [`model_catalog.schema.json`](../src/couchdb/scenarios_data/shared/tsfm/model_catalog.schema.json), and [`tsfm_catalog.py`](../src/couchdb/tsfm_catalog.py) enforces it. To put model weights in an image and to test them, see [the offline image guide](tsfm-offline-image.md).
 
-> **Verification status.** The cards were written from public repositories, configuration files and licences on 22 December 2026. The 55 models of the `full-cpu` image have been run on an arm64 CPU, see [the offline image](tsfm-offline-image.md). The others have not been run, and no timing has been released. Commands below were **not executed** when this page was written unless it says so.
+> **Verification status.** The cards were written from public repositories, configuration files and licences on 22 December 2026. The 55 models of the `full-cpu` image have passed a functional pre-flight on an arm64 CPU, see [the offline image](tsfm-offline-image.md). The others have not been run, and no timing has been released. Commands below were **not executed** when this page was written unless it says so.
 
 ## Three parts with separate versions
 
@@ -110,7 +110,7 @@ cd src && python3 -c "from couchdb import tsfm_catalog as t; c = t.validate(t.re
 | New weights, or a new revision | Yes, or an external volume |
 | New package version, new adapter code, new entry in the allowlist | Yes |
 
-Test a changed card again, even if the image is the same.
+A changed card has to pass the pre-flight again, even if the image is the same.
 
 ## Add a foundation model
 
@@ -118,7 +118,7 @@ Test a changed card again, even if the image is the same.
 2. Find an adapter in `tsfm_adapters.py`. If there is none, add one as described below, or record a `candidates` entry with the reason.
 3. Add the card with `status: "experimental"`, and raise `catalog_version`.
 4. Refresh the lock with `provision_models lock`, which reads public metadata only.
-5. Run it on the target runtime before making the card active.
+5. Run the [release workflow](tsfm-offline-image.md#release-workflow) before making the card active.
 
 Keep benchmark scores, tuning advice, private paths and answers out of cards. Agents read every field.
 

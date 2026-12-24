@@ -21,3 +21,4 @@ src/couchdb/scenarios_data/shared/tsfm/model_catalog.schema.json
 src/couchdb/scenarios_data/shared/tsfm/model_catalog.example.json
 runtime/tsfm/provisioning.json
 runtime/tsfm/provisioning.lock.json
+runtime/tsfm/release_policy.json
