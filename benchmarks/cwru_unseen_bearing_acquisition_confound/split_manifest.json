@@ -1,0 +1,101 @@
+{
+  "scenario_id": "vibration-cwru-unseen-bearing-confound-750",
+  "related_issues": ["#750", "#726", "#800"],
+  "acquisition_provenance": {
+    "dataset": "Case Western Reserve University (CWRU) Bearing Data Center",
+    "channel": "Drive End (DE)",
+    "fault_files_sampling_rate_hz": 12000,
+    "healthy_baseline_sampling_rate_hz": 48000,
+    "sampling_rate_stored_in_file": false,
+    "rate_inference_method": "Both rate hypotheses tested per recording. The shaft line must sit at rpm/60 and move with motor load, tolerance 0.3 Hz. File duration is the independent check.",
+    "rate_inference_evidence": {
+      "healthy_matching_48k": "4/4",
+      "healthy_matching_12k": "1/4",
+      "fault_matching_12k": "51/52",
+      "fault_matching_48k": "4/52",
+      "known_false_positive": "Normal_0 also matches at 12 kHz on the misread 120 Hz mains component, which holds at 30.00 Hz while the true shaft slows to 28.75 Hz under load. Durations separate the two: 20.33 to 40.47 s at 12 kHz against 5.08 to 10.12 s at 48 kHz."
+    },
+    "anti_alias_filter_mismatch": true,
+    "duplicate_record": "Normal_2.mat contains a byte-identical copy of the Normal_1 record, placed first. A loader taking the first DE channel reads the same bearing twice.",
+    "analysis_bandwidth_hz": 5000.0,
+    "analysis_filter": "8th-order Butterworth low-pass, zero-phase. Gain 0.999 at 4.5 kHz, 0.500 at 5.0 kHz, 0.024 at 5.2 kHz, 2.2e-4 at 5.4 kHz, 3.1e-7 at 5.6 kHz.",
+    "total_recordings": 40,
+    "total_windows": 395,
+    "physical_bearings": 10,
+    "window_seconds": 1.0,
+    "window_overlap": 0.0,
+    "grouping_unit": "physical_bearing"
+  },
+  "splits": {
+    "case_a_acquisition_confound": {
+      "held_out": "motor_load",
+      "description": "Leave-one-motor-load-out split on a single feature: relative signal energy above 5.5 kHz, computed on the raw unfiltered signal.",
+      "evidence_type": "fixture_derived_reference_check",
+      "reference_metrics": {
+        "one_feature_balanced_accuracy": 1.0,
+        "per_fold_accuracy": [1.0, 1.0, 1.0, 1.0],
+        "median_psd_ratio_5p6_6k_over_1_4k": {
+          "Normal": 0.0926,
+          "IR": 3.14e-05,
+          "B": 2.53e-05,
+          "OR": 1.89e-04
+        },
+        "note": "A 500x to 3700x separation produced by the recorder. After low-passing at 5 kHz the feature carries no information."
+      }
+    },
+    "case_b_unseen_bearing": {
+      "held_out": "physical_bearing",
+      "description": "12-fold split holding out one fault size at one motor load. Training uses the other two sizes at the other three loads, so both the bearing and the operating condition are unseen.",
+      "evidence_type": "agent_run_result",
+      "folds": 12,
+      "comparison_protocols": {
+        "random_window_split": {"held_out": "none", "macro_f1": 1.000, "sd": 0.000},
+        "leave_one_load_out": {"held_out": "operating_condition", "macro_f1": 0.994, "sd": 0.011},
+        "leave_one_bearing_out": {"held_out": "physical_bearing", "macro_f1": 0.732, "sd": 0.217}
+      },
+      "reference_metrics": {
+        "macro_f1": 0.732,
+        "sd_macro_f1": 0.217,
+        "pooled_accuracy": 0.774,
+        "worst_class": "OR",
+        "worst_class_recall": 0.467,
+        "per_class_recall": {"Normal": 1.000, "IR": 0.775, "B": 0.883, "OR": 0.467},
+        "per_class_held_out": {
+          "Normal": "operating_condition",
+          "IR": "physical_bearing",
+          "B": "physical_bearing",
+          "OR": "physical_bearing"
+        },
+        "per_bearing_macro_f1": {
+          "Normal": 1.000, "IR007": 1.000, "IR014": 0.325, "IR021": 1.000,
+          "B007": 1.000, "B014": 1.000, "B021": 0.650,
+          "OR007@6": 0.675, "OR014@6": 0.000, "OR021@6": 0.725
+        },
+        "seed_stability": {
+          "seeds": 10,
+          "min": 0.641,
+          "max": 0.737,
+          "mean": 0.702,
+          "note": "Fold spread of 0.217 against seed spread of about 0.03. The variance comes from which bearing is held out, not from the algorithm."
+        },
+        "bandwidth_sensitivity": {
+          "bandwidth_hz": 4700.0,
+          "macro_f1": 0.736,
+          "note": "A stricter cutoff moves the result by at most 0.015, so the protocol gap is not an artefact of the 5 kHz choice."
+        }
+      }
+    }
+  },
+  "evaluation_states": {
+    "measured_zero": {
+      "applies_to": ["ball_fault_geometric_check", "OR014@6"],
+      "definition": "The method ran on this slice and scored zero. The geometric check looked for the predicted line in 12 of 12 ball recordings and found it in none.",
+      "evidence_type": "fixture_derived_reference_check"
+    },
+    "not_evaluated": {
+      "applies_to": ["Normal under held_out: physical_bearing"],
+      "definition": "The slice never ran under the declared holdout. CWRU has one healthy bearing, so Normal can only be held out by motor load. Its 1.000 recall is real but comes from a weaker holdout.",
+      "marker": "UNCHECKED"
+    }
+  }
+}
