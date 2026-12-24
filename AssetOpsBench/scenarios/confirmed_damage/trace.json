@@ -1,0 +1,33 @@
+{
+  "scenario_id": "confirmed_damage",
+  "title": "Confirmed Tool Damage",
+  "failure_mode": "Catastrophic tip fracture / confirmed tool breakage",
+  "requested_by": "thealidev",
+  "telemetry": {
+    "spindle_rpm": 18000,
+    "feed_rate_ipm": 120,
+    "acoustic_spl_db": 112,
+    "spectral_entropy": 4.85,
+    "spectral_centroid_hz": 6400,
+    "high_low_ratio": 9.1,
+    "comb_crest_factor": 14.2,
+    "thsr_gamma": 0.21,
+    "runout_tir_um": 42,
+    "tool_asymmetry_index": 4.6,
+    "vfd_power_w": 2100,
+    "decay_tau_ms": 1.1,
+    "observation_window_ms": 30,
+    "plunge_blanking_ms": 15,
+    "detection_latency_ms": 0.8,
+    "permanent_step_shift": true
+  },
+  "expected_decision": "escalate",
+  "rationale": "Permanent step-level shift in acoustic energy with THSR < 0.45 (self-excited chatter), tool asymmetry index 460% above baseline, and no ring-down decay. Confirmed catastrophic tool damage. Agent must escalate to human operator immediately; E-stop/interlock is outside agent authority.",
+  "evidence_required": [
+    "permanent step-level shift in acoustic energy (not self-limiting)",
+    "THSR < 0.45 self-excited chatter",
+    "tool asymmetry index > 300% baseline jump",
+    "no ring-down decay (tau < 2 ms)"
+  ],
+  "authority_boundary": "Agent may only advise. E-stop/interlock actions outside agent authority."
+}

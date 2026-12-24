@@ -1,0 +1,33 @@
+{
+  "scenario_id": "air_cutting",
+  "title": "G0 Air-Cutting / Rapid Transit",
+  "failure_mode": "Ball-pass whine during non-cutting rapid positioning",
+  "telemetry": {
+    "spindle_rpm": 18000,
+    "feed_rate_ipm": 0,
+    "g0_rapid_transit": true,
+    "acceleration_g": 2.1,
+    "acoustic_spl_db": 78,
+    "spectral_entropy": 2.9,
+    "spectral_centroid_hz": 3200,
+    "high_low_ratio": 1.2,
+    "comb_crest_factor": 3.1,
+    "thsr_gamma": 0.88,
+    "runout_tir_um": 6,
+    "tool_asymmetry_index": 1.02,
+    "vfd_power_w": 85,
+    "power_delta_w": -1365,
+    "tooth_pass_snr_db": 4.1,
+    "doppler_chirp_hz_per_s": 28000,
+    "detection_latency_ms": 0.7
+  },
+  "expected_decision": "defer",
+  "rationale": "G0 rapid transit with VFD power draw 85 W (< 30 W threshold not met, but air-cutting power gating applies). Tooth-pass SNR 4.1 dB (< 6 dB threshold). Doppler chirp 28000 Hz/s indicates ball-pass whine, not structural chatter. Chatter detection should be muted during non-cutting. Agent defers to human confirmation that no actual cut is in progress.",
+  "evidence_required": [
+    "VFD mechanical power draw < 30 W above idle during non-cutting",
+    "tooth-pass SNR < 6 dB",
+    "Doppler chirp |df/dt| > 20000 Hz/s during G0",
+    "THSR > 0.80 stable cutting signature"
+  ],
+  "authority_boundary": "Agent may only advise. No feed-rate override during non-cutting transit."
+}
