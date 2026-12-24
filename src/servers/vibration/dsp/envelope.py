@@ -120,6 +120,23 @@ def envelope_spectrum(
     }
 
 
+def _local_noise_threshold(
+    freqs: NDArray[np.floating],
+    mags: NDArray[np.floating],
+    window: NDArray[np.bool_],
+    f_expected: float,
+    tol: float,
+    multiplier: float,
+) -> float:
+    """Detection threshold from the bins around, but not in, the search window."""
+    df = float(freqs[1] - freqs[0]) if len(freqs) > 1 else 0.0
+    half_width = max(5.0 * tol, 15.0 * df)
+    nearby = (np.abs(freqs - f_expected) <= half_width) & ~window & (freqs > 0)
+    reference = mags[nearby] if np.count_nonzero(nearby) >= 10 else mags
+    k = max(multiplier, float(np.sqrt(np.log2(np.count_nonzero(window) / 0.01))))
+    return float(np.median(reference)) * k
+
+
 def check_bearing_peaks(
     freqs: NDArray[np.floating] | list[float],
     magnitudes: NDArray[np.floating] | list[float],
@@ -138,15 +155,27 @@ def check_bearing_peaks(
         target_freq: Expected fault frequency (e.g., BPFO) in Hz.
         n_harmonics: Number of harmonics to check (1x, 2x, ... Nx).
         tolerance_pct: Frequency matching tolerance in % of target.
-        noise_floor_multiplier: Peak must exceed median * this to be significant.
+        noise_floor_multiplier: Peak must exceed the local median * this to be
+            significant.  The multiplier grows slowly with the number of bins
+            searched (see Note).
 
     Returns:
         dict with detection results per harmonic and overall verdict.
+
+    Note:
+        Each harmonic is compared with the median of the bins around it, not
+        with the median of the whole spectrum.  The envelope of band-limited
+        noise is stronger at low frequency, where bearing frequencies lie, so
+        a global median sits too low there and plain noise passes as a fault.
+
+        The result is the maximum over all bins in the tolerance window, and
+        the maximum of noise grows with the number of bins.  For Rayleigh
+        distributed noise a single bin exceeds k * median with probability
+        2**-(k**2), so k is raised to at least sqrt(log2(n_bins / 0.01)),
+        aiming for 1% false peaks per harmonic (about 2% on simulated noise).
     """
     freqs = np.asarray(freqs)
     mags = np.asarray(magnitudes)
-
-    noise_floor = np.median(mags) * noise_floor_multiplier
 
     results = []
     detected_count = 0
@@ -159,6 +188,9 @@ def check_bearing_peaks(
         if np.any(mask):
             peak_mag = float(np.max(mags[mask]))
             peak_freq = float(freqs[mask][np.argmax(mags[mask])])
+            noise_floor = _local_noise_threshold(
+                freqs, mags, mask, f_expected, tol, noise_floor_multiplier
+            )
             is_detected = bool(peak_mag > noise_floor)
             if is_detected:
                 detected_count += 1
@@ -179,7 +211,7 @@ def check_bearing_peaks(
                     "expected_hz": round(f_expected, 2),
                     "found_hz": None,
                     "amplitude": 0.0,
-                    "noise_threshold": round(float(noise_floor), 6),
+                    "noise_threshold": None,
                     "detected": False,
                 }
             )

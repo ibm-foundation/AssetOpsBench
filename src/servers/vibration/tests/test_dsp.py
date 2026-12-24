@@ -136,6 +136,37 @@ class TestCheckBearingPeaks:
         assert "details" in result
         assert result["harmonics_detected"] >= 1
 
+    @pytest.mark.parametrize("duration", [1.0, 8.0])
+    def test_noise_is_not_a_bearing_fault(self, duration):
+        """Plain noise has no bearing fault, whatever the record length."""
+        rng = np.random.default_rng(0)
+        targets = (69.7, 107.2, 162.8)  # 6205 at 1800 RPM: BSF, BPFO, BPFI
+        flagged = high = 0
+        for _ in range(20):
+            noise = rng.normal(0.0, 0.02, int(SR * duration))
+            env = envelope_spectrum(noise, SR)
+            for target in targets:
+                confidence = check_bearing_peaks(
+                    env["frequencies"], env["envelope_spectrum"], target
+                )["confidence"]
+                flagged += confidence != "none"
+                high += confidence == "high"
+        # Was 60/60 flagged when the threshold used the whole-spectrum median.
+        assert flagged <= 12
+        assert high <= 1
+
+    def test_weak_outer_race_fault_is_still_found(self):
+        """Small repeated impacts at BPFO are detected with high confidence."""
+        rng = np.random.default_rng(0)
+        bpfo = 107.2
+        impacts = np.zeros(len(T))
+        impacts[(np.arange(0.0, DURATION, 1.0 / bpfo) * SR).astype(int)] = 0.1
+        ring = np.exp(-800.0 * T[:200]) * np.sin(2 * np.pi * 1200.0 * T[:200])
+        signal = np.convolve(impacts, ring)[: len(T)] + rng.normal(0, 0.02, len(T))
+        env = envelope_spectrum(signal, SR)
+        result = check_bearing_peaks(env["frequencies"], env["envelope_spectrum"], bpfo)
+        assert result["confidence"] == "high"
+
 
 # ===================================================================
 # bearing_freqs
