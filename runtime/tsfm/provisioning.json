@@ -1,0 +1,56 @@
+{
+  "policy_version": "2026.12.1",
+  "description": "Which catalogue cards each offline image profile provisions. Model definitions stay in the catalogue; this file only selects them.",
+  "runtimes": {
+    "scientific": {"provides": ["scientific", "preloaded"], "requirements": "requirements.hashed.txt"},
+    "extended": {"provides": ["scientific", "preloaded", "extended"], "requirements": "requirements.extended.hashed.txt"},
+    "source_adapters": {"provides": ["scientific", "preloaded", "extended", "source_adapters"], "requirements": "requirements.extended.hashed.txt"},
+    "operator": {"provides": ["scientific", "preloaded", "extended", "source_adapters", "operator"], "requirements": null}
+  },
+  "limits": "hardware and max_weights_mb are the speed rules: a profile takes a model only if its hardware is listed and the weight files of its revision fit. null means no size limit.",
+  "file_patterns": ["*.json", "*.yaml", "*.safetensors", "LICENSE*", "NOTICE*", "README.md"],
+  "profiles": {
+    "core-cpu": {
+      "description": "Small zero-shot forecasters and the classical estimators, on the existing scientific runtime.",
+      "runtime": "scientific",
+      "license_classes": ["permissive"],
+      "hardware": ["cpu"],
+      "max_weights_mb": 200,
+      "models": ["ttm_96_28", "ttm_r1_512_96", "ttm_r2_512_96", "ttm_r2_1536_96", "chronos_t5_tiny", "chronos_bolt_tiny", "chronos_bolt_small"],
+      "include_estimators": true
+    },
+    "full-cpu": {
+      "description": "Permissively licensed CPU models up to 950 MB of weights that the scientific or extended runtime can load.",
+      "runtime": "extended",
+      "license_classes": ["permissive"],
+      "hardware": ["cpu"],
+      "max_weights_mb": 950,
+      "include_estimators": true
+    },
+    "optional-gpu": {
+      "description": "full-cpu plus larger models and those whose publisher asks for a GPU. Needs a CUDA build of the extended runtime.",
+      "runtime": "extended",
+      "license_classes": ["permissive"],
+      "hardware": ["cpu", "gpu"],
+      "max_weights_mb": null,
+      "include_estimators": true
+    },
+    "source-adapters": {
+      "description": "full-cpu plus permissive models whose package is installed from a pinned source commit.",
+      "runtime": "source_adapters",
+      "license_classes": ["permissive"],
+      "hardware": ["cpu"],
+      "max_weights_mb": 950,
+      "include_estimators": true
+    },
+    "operator-provided": {
+      "description": "Conditional and non-commercial models. Never baked into a default image; each licence must be accepted by name.",
+      "runtime": "operator",
+      "license_classes": ["permissive", "conditional", "non_commercial"],
+      "hardware": ["cpu", "gpu"],
+      "max_weights_mb": null,
+      "include_estimators": true,
+      "require_license_acceptance": true
+    }
+  }
+}

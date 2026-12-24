@@ -1,0 +1,5 @@
+# Packages that Dockerfile.preloaded adds on top of either runtime image. They install with
+# --no-deps, so no version in the base image's lock can move; pip check then confirms that the
+# base satisfies them.
+pmdarima==2.1.1
+Cython==3.3.2

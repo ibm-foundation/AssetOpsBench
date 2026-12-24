@@ -1,0 +1,24 @@
+# Isolated TSFM runtime for adapters that conflict with the scientific image (see
+# requirements.extended.in). Build context: runtime/tsfm. It replaces nothing: the standard
+# image and its lock are unchanged.
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+# requirements.extended-cuda.hashed.txt for an NVIDIA GPU, with --platform linux/amd64.
+ARG LOCK=requirements.extended.hashed.txt
+COPY requirements.extended.hashed.txt requirements.extended-cuda.hashed.txt requirements.source-adapters.txt /tmp/
+# The base image's pip 25.0.1 stops with InvalidVersion on toto-models' optional extra "v1".
+RUN echo "pip==26.3.1 --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb" > /tmp/pip.txt \
+    && pip install --no-cache-dir --no-deps --require-hashes -r /tmp/pip.txt
+RUN pip install --no-cache-dir --require-hashes -r "/tmp/${LOCK}" && pip check
+# Space-separated names from requirements.source-adapters.txt. Empty by default; check each
+# licence first (saturn is non-commercial).
+ARG SOURCE_ADAPTERS=""
+RUN set -eu; for name in ${SOURCE_ADAPTERS}; do \
+      url="$(awk -v n="$name" '$1 == n {print $2}' /tmp/requirements.source-adapters.txt)"; \
+      test -n "$url" || { echo "unknown source adapter: $name" >&2; exit 1; }; \
+      pip install --no-cache-dir --no-deps "$url"; \
+    done
+ENV PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HOME=/opt/hf MPLBACKEND=Agg
+WORKDIR /srv
+
+COPY smoke_scientific.py /srv/smoke_scientific.py
+RUN python /srv/smoke_scientific.py

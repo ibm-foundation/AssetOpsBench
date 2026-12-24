@@ -1,0 +1,39 @@
+# Isolated runtime for adapters whose packages conflict with the scientific image: granite-tsfm
+# needs torch below 2.12, and Chronos-3 needs transformers 5. Nothing here changes
+# requirements.lock. Regenerate requirements.extended.hashed.txt with the command in its header.
+torch>=2.11,<2.12
+transformers==5.25.0
+sktime==1.2.0
+numpy==2.3.5
+pandas==2.3.3
+scikit-learn==1.7.2
+huggingface-hub==2.8.0
+accelerate==1.16.0
+mcp[cli]==1.30.0
+granite-tsfm==0.3.12
+chronos-forecasting==3.0.0
+toto-models==1.0.0
+skpro==2.16.2
+mantis-tsfm==1.1.0
+tirex-2==0.5.0
+gluonts[torch]==0.17.0
+hf-xet
+# used by the pinned-source adapters (Time-RCD, Timestral, Saturn), which install with --no-deps
+einops==0.8.1
+jaxtyping
+# the same general packages, at the same versions, as the scientific image
+couchdb3==2.0.2
+httpx==0.28.1
+joblib
+matplotlib
+pyarrow
+pydantic==2.12.5
+pyod==3.6.6
+python-dotenv==1.2.2
+PyWavelets==1.9.0
+requests==2.33.0
+scipy==1.17.1
+seaborn==0.13.2
+sentencepiece==0.2.1
+statsmodels==0.14.6
+threadpoolctl

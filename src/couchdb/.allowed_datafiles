@@ -19,3 +19,5 @@ src/couchdb/scenarios_data/shared/tsfm/model_catalog.json
 src/couchdb/scenarios_data/shared/iot/asset_profile_sample.json
 src/couchdb/scenarios_data/shared/tsfm/model_catalog.schema.json
 src/couchdb/scenarios_data/shared/tsfm/model_catalog.example.json
+runtime/tsfm/provisioning.json
+runtime/tsfm/provisioning.lock.json

@@ -24,7 +24,7 @@ docker build -f runtime/tsfm/Dockerfile.server -t assetopsbench/server:tsfm .
 docker run --rm --network none assetopsbench/server:tsfm python /srv/check_server.py
 ```
 
-Lightweight Linux/amd64 and scientific Linux/arm64 CPU builds are validated. Scientific x86/GPU needs separate validation. Builds need registry access; images do not bundle tasks, datasets or model weights.
+Lightweight Linux/amd64 and scientific Linux/arm64 CPU builds are validated. Scientific x86/GPU needs separate validation. Builds need registry access; these images do not bundle tasks, datasets or model weights. The optional [offline TSFM image](tsfm-offline-image.md) adds pinned public weights; its CPU profiles are validated on Linux/arm64 only.
 
 ## Configure services and CouchDB
 

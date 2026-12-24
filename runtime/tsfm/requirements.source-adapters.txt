@@ -1,0 +1,5 @@
+# Packages that are not on PyPI, pinned to a commit and installed with --no-deps by
+# Dockerfile.extended when named in SOURCE_ADAPTERS. Format: name url # licence of the code
+time-rcd https://github.com/thu-sail-lab/Time-RCD/archive/b031773e323bc0e6c9dcd8c9119b800ec4d70f8c.tar.gz # Apache-2.0
+timestral https://github.com/mistralai/timestral/archive/a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff.tar.gz # Apache-2.0
+saturn https://github.com/Forgis-Labs/saturn/archive/ec8bcd53733269be8572d021abebbb129415add5.tar.gz # CC-BY-NC-SA-4.0

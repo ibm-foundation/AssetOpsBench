@@ -1,0 +1,1099 @@
+{
+  "lock_version": "1.0",
+  "catalog_version": "2026.12.1",
+  "checkpoints": {
+    "Datadog/Toto-2.0-22m@685e4ae3e2be8d8998025e53dd98e7fdcb296a89": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 7204,
+          "git_oid": "f717537f17b5fd2b68a64e8b050f395fa5a7b716"
+        },
+        {
+          "path": "config.json",
+          "size": 593,
+          "git_oid": "d261e2818b5b59c32903b25f776dcf567e035699"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 87669368,
+          "sha256": "9cd503d82df3aa71747862688f47a31c1d0a4b80f898df6e046189016eaa21dd"
+        }
+      ]
+    },
+    "Datadog/Toto-2.0-4m@8306a9801cf98c0f5ffe4b2dcc8f496e616d84d9": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 7307,
+          "git_oid": "5f08db06369c3ffeb4cc1d6b47aba87fe1fbd3d2"
+        },
+        {
+          "path": "config.json",
+          "size": 592,
+          "git_oid": "01d106b241a69c9b05f66b7cdb4d3b1a53fe087c"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 16582848,
+          "sha256": "316660d5afb47943e531f39242e0b02ca0b8bb73be5709dfe07ca80dfce9805e"
+        }
+      ]
+    },
+    "Forgis/saturn-10m@7b7458d964167cdf4ebfa53383f2a3ce5da86cae": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 3427,
+          "git_oid": "913c9b4f55bc06fd24a4cd0e9220d7049fa908f6"
+        },
+        {
+          "path": "config.json",
+          "size": 53,
+          "git_oid": "57273a66da2a6cec5a4a0f9c924f2cc5a26f0d73"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 42513960,
+          "sha256": "5675c0f75efd70151e425634441a08fb8f1567aaf7128f4ccf42a011dfe64bdf"
+        }
+      ]
+    },
+    "Forgis/saturn-1m@bf316901c1fa489dee632aa15fc780a3e2b63aef": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 3416,
+          "git_oid": "7655ab930a7719be39f7494ddfe780b2615d7940"
+        },
+        {
+          "path": "config.json",
+          "size": 51,
+          "git_oid": "5b05c8f5cbe0c16d2976cc691be0e7a9a48b2969"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 3902232,
+          "sha256": "ab9db016945bba8be15f7de534ee012d9780edf5c5b4bc789f0a37af7e34c8e4"
+        }
+      ]
+    },
+    "NX-AI/TiRex-2@352636173653592b6dceb3fbeee9224ca97952a9": {
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 10173,
+          "git_oid": "d9a10c0d8e868ebf8da0b3dc95bb0be634c34bfe"
+        },
+        {
+          "path": "NOTICE",
+          "size": 248,
+          "git_oid": "f29c72730040d3bd1799b53d28c0d7ba03eecf25"
+        },
+        {
+          "path": "README.md",
+          "size": 12250,
+          "git_oid": "9893db7189d4131acb3ce3b3d1bad1e5d58c753c"
+        },
+        {
+          "path": "config.json",
+          "size": 1639,
+          "git_oid": "6b4bd0982b3990d07db5dad5e92854615f14f252"
+        },
+        {
+          "path": "model-config.yaml",
+          "size": 1204,
+          "git_oid": "42345eb8ecba386bd81636bc288742a6e70e8653"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 330038664,
+          "sha256": "17760e4eee4c14e0d8bad8b9d9ce6f5076aaeeb9d956a88b8e95cf1493a1c176"
+        }
+      ]
+    },
+    "Salesforce/moirai-1.0-R-base@4fa939a8800d9da346c0280f3d9aeba0d2d35877": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 5268,
+          "git_oid": "8703e185fce71e25e5fca177e5b43995e4f9c586"
+        },
+        {
+          "path": "config.json",
+          "size": 683,
+          "git_oid": "21f44903cb12e12ba23d6afc0bbf4dfc0b2b296c"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 365449072,
+          "sha256": "8e3c2451ec14d430bcf45d5d312b68464fed4c654837fa0e76c1ab633fd48a05"
+        }
+      ]
+    },
+    "Salesforce/moirai-1.0-R-small@f5bd5d01f0d67de856107d43abdd637380aae0a3": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 5269,
+          "git_oid": "186a5c55ca4e1fe9c8c9512bde73979c65ddc767"
+        },
+        {
+          "path": "config.json",
+          "size": 682,
+          "git_oid": "ae2a0de8172dba3af57413d0d459723ecf714773"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 55320200,
+          "sha256": "eaafeb166a3dfcf5728ab52a9ccc5392a23333b42a41a14e5528089ece3ef377"
+        }
+      ]
+    },
+    "Salesforce/moirai-1.1-R-base@a0358780de4cdd7ac7963b12ae9985d225d55026": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 1182,
+          "git_oid": "4d3d4fb0aed5e6682e37015e534e0882f34649f6"
+        },
+        {
+          "path": "config.json",
+          "size": 683,
+          "git_oid": "21f44903cb12e12ba23d6afc0bbf4dfc0b2b296c"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 365449072,
+          "sha256": "a533dc23e2981c558ec030d49260053b9e93d87d3deb8bf22cb158118ba29b0e"
+        }
+      ]
+    },
+    "Salesforce/moirai-1.1-R-small@0c24ab99db2c1a70ea2a0fc03bf113329772ac64": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 1185,
+          "git_oid": "0e056654aa7b28e06964fda656cbc2105810cf75"
+        },
+        {
+          "path": "config.json",
+          "size": 682,
+          "git_oid": "ae2a0de8172dba3af57413d0d459723ecf714773"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 55320200,
+          "sha256": "cc46831272ea07e99d78fe05c09e730c7c76a1b272cddbdaf5173dae371cb238"
+        }
+      ]
+    },
+    "Salesforce/moirai-2.0-R-small@30f43ff08c8494f4943ae1521e9d4e94a0fbb389": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 3170,
+          "git_oid": "c8833bb32cb3909694efb546c58f857e54f4603a"
+        },
+        {
+          "path": "config.json",
+          "size": 291,
+          "git_oid": "e5117c0f34056ab8b5ef57202b9dffa6ad39059a"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 45557824,
+          "sha256": "fb5652a3db8ea572606221b7cb1e77bb8962b168e4d4cc752cf31ceb04074669"
+        }
+      ]
+    },
+    "amazon/chronos-2@915ec4364a8c2ad819c5cbfaf17fb092943969b0": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 6558,
+          "git_oid": "578fb26a1b377ce93c524cad9383a4842ada8d65"
+        },
+        {
+          "path": "config.json",
+          "size": 1067,
+          "git_oid": "f3207394965100a2aa18820b87da3d2bbad3b1f0"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 477930472,
+          "sha256": "ddcda3c7508bf2528087723e98a20707cc04b7f370ae275a9fd88078ddba4f42"
+        }
+      ]
+    },
+    "amazon/chronos-3-base@b65dbfd2bd25406babf520e5da5a13a5e94beca2": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 8353,
+          "git_oid": "437fa05ee609233957b661dd5e1762c4a06205a4"
+        },
+        {
+          "path": "config.json",
+          "size": 2223,
+          "git_oid": "b3d8642384600f48c55a0f0dbea91941589623a7"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 946782092,
+          "sha256": "ff8ec0605f8fa6114fa8b9a379a016babb547c7dada91c007ac9bea7643a8ccc"
+        }
+      ]
+    },
+    "amazon/chronos-3-mini@beab35ff4ac40b6a0c1c814cc2911c87af64cc2f": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 8353,
+          "git_oid": "bca3575a30fe2747eb56db90eb61954084cee457"
+        },
+        {
+          "path": "config.json",
+          "size": 2220,
+          "git_oid": "0a148325e1c608f5065504a8828cc44f9389850c"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 92882932,
+          "sha256": "dc42c2b3f18cfac3838af76fc325a54a88ddf44b170268a80f719b133504ca4c"
+        }
+      ]
+    },
+    "amazon/chronos-3-small@970fce788f2d59b637d65c748afc6e6ee580a14c": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 8354,
+          "git_oid": "496e31e72120a92e589e360dd7a49693a1c0d76c"
+        },
+        {
+          "path": "config.json",
+          "size": 2222,
+          "git_oid": "343265b2b1ff3f481395182444b27ac20eba4f60"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 311325628,
+          "sha256": "db823149c223b1c164acac77a93ad1878589a5ba95d89d74ca56c6f2e97dd6d4"
+        }
+      ]
+    },
+    "amazon/chronos-3-tiny@54f1ce6f9b179e4d276c025ba91ccb17c93df235": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 8353,
+          "git_oid": "b87c61c3cddd74891252bce38222092e22327d2f"
+        },
+        {
+          "path": "config.json",
+          "size": 2220,
+          "git_oid": "b08a3c11cb6c15b60a444bad2d9a7a3b7e4853f0"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 49500804,
+          "sha256": "cb2bcc4c3fdd82bf1a76c19f1265c2eea42eb0639f010239e5f35bd9417ed582"
+        }
+      ]
+    },
+    "amazon/chronos-bolt-base@64e60f42d25e2774fb7b95e1f6ea8d9999d6dcd3": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 8605,
+          "git_oid": "f44fb8f5df9d3e6757a03a44af9a684bb7671ba8"
+        },
+        {
+          "path": "config.json",
+          "size": 1123,
+          "git_oid": "a408d6913e164963361eeacbe10f2e62d894a1d7"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 821203576,
+          "sha256": "31f875483a3215bc6880a0837ea608a13ce55f88ad90538c3cdd0b29aeb60b36"
+        }
+      ]
+    },
+    "amazon/chronos-bolt-mini@45d786f01ea3f5a3aa89da750b4ffc276122e111": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 8605,
+          "git_oid": "f764828f2214ab3aba62af314b2ee9ff1796cdc6"
+        },
+        {
+          "path": "config.json",
+          "size": 1120,
+          "git_oid": "40ff13b0845337298878ba4e81dc13183e57046c"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 84956096,
+          "sha256": "1a1a4297f132b808c5c7da24e3cce549d519c01ff5c2661fcad404baba018f24"
+        }
+      ]
+    },
+    "amazon/chronos-bolt-small@a910a04544e1ca518777f0ebc30f0ca2a0ea08bb": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 8609,
+          "git_oid": "d8f2143b5cd92a48b86ffaddc30474d100c34c33"
+        },
+        {
+          "path": "config.json",
+          "size": 1121,
+          "git_oid": "d8f9b65552d4d211e28d332ad5666484092bbf77"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 190888824,
+          "sha256": "06a6a19bbe74bc10a9cd193bd4bf2bf638ae07f7e0d51653ae7ab8ea968a21dd"
+        }
+      ]
+    },
+    "amazon/chronos-bolt-tiny@b2a474ce261ca45f27a2113e01fc731cf34f9095": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 8605,
+          "git_oid": "56925e81aa6ebfd75c704123b8f536b2db84ec8b"
+        },
+        {
+          "path": "config.json",
+          "size": 1120,
+          "git_oid": "d57acc2ef40d0a0d71be5ecdeeec067256b59cc8"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 34622352,
+          "sha256": "75068728d376d2bec670379eeef4bfb4d24c0cfe24d957451f8d19b447030a32"
+        }
+      ]
+    },
+    "amazon/chronos-t5-base@532b2355ce68626be9929d01754c8cd9def1f06d": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 6121,
+          "git_oid": "da006c603588f783e2bbe8613354da199d8c04da"
+        },
+        {
+          "path": "config.json",
+          "size": 1116,
+          "git_oid": "96942cd803921f3847f808a8343491fb8ecdc757"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 142,
+          "git_oid": "7528dbb1b6ce860d242aff71294a5fef12a41572"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 805530528,
+          "sha256": "44a2eef44aa13d9048a625ea289beb1ea5d709d7b2044f72134c974132644bf2"
+        }
+      ]
+    },
+    "amazon/chronos-t5-mini@dfd63b70f89d0839c6475db37fc86a52f166ab32": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 6121,
+          "git_oid": "48ddc95246a0b7bbfbb8c14cce55efd7996d4a5b"
+        },
+        {
+          "path": "config.json",
+          "size": 1113,
+          "git_oid": "048393599e2dcbf1042f7d9dff72168dc2250d0b"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 142,
+          "git_oid": "7528dbb1b6ce860d242aff71294a5fef12a41572"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 81835272,
+          "sha256": "5cf49253460171e8dfc3a75cfd5e3796091352ec48df16baeb8a1bfeacef769c"
+        }
+      ]
+    },
+    "amazon/chronos-t5-small@9f3b5a35068afff053d560264a07c79f8f777a53": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 6123,
+          "git_oid": "7f57108fda54f926f4bf85e0693b333fe613f648"
+        },
+        {
+          "path": "config.json",
+          "size": 1113,
+          "git_oid": "b9ce8d0e4e0eee976236d60380470d74b210328b"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 142,
+          "git_oid": "7528dbb1b6ce860d242aff71294a5fef12a41572"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 184632480,
+          "sha256": "9c8b6fde5300f72b01c173153bf9288fa0a200614275bf0585071ad71a6a3d43"
+        }
+      ]
+    },
+    "amazon/chronos-t5-tiny@66d386d445a0bec4ac959388767900d8157f72f7": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 6121,
+          "git_oid": "019836d337053113c2d3a488e498a333093a2054"
+        },
+        {
+          "path": "config.json",
+          "size": 1142,
+          "git_oid": "1e3c667271f9f04556624f09b821551e296fd83c"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 142,
+          "git_oid": "55da9c99099629cf9e1e22f5d023c665e6199a2f"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 33588440,
+          "sha256": "eed458758bd8165d80f496a90bcd2cfed9f1bf7d7b08677acd64e0f7d72bdcf2"
+        }
+      ]
+    },
+    "autogluon/chronos-2-small@ddec01313e50b6bc58ebaa92ede81bc24a3d9f9a": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 1360,
+          "git_oid": "22f9dd364986ff4f65eab6d464d17399ae1697a8"
+        },
+        {
+          "path": "config.json",
+          "size": 969,
+          "git_oid": "6a7ca58f3a81e7b9b1b4c3229331a244aedc8c2f"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 111749048,
+          "sha256": "492290ae82bb89f9769e3479ce90b3179de1f33e600c34daa0352531538b23cd"
+        }
+      ]
+    },
+    "google/timesfm-2.5-200m-transformers@5a9806b9b291fad9233b5249d88263f1846304d3": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 2396,
+          "git_oid": "0aac9fa3e661322d455ce25a9c6dba6f62d074f0"
+        },
+        {
+          "path": "config.json",
+          "size": 914,
+          "git_oid": "96c4a6d9064440246b891ac8083af6a3a9382ace"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 925187448,
+          "sha256": "b53f6d52114e2ad786890f3c4637ce05f580b7800d6e24401f88b398b76035ef"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-flowstate-r1@b80e0f1b1c2d90edebe3d4f243ad046a3f935daa": {
+      "files": [
+        {
+          "path": "config.json",
+          "size": 696,
+          "git_oid": "6dc5733d8070b69bcc195d2fe4978faab3f439e0"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 74111496,
+          "sha256": "a4a745458cfef1cce84ef060a2e7fe515e40a2e5b0ea54fb079570a75f324862"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-patchtst-fm-r2@b125275f9204d37cbb81fe47b9cf5e08a521e829": {
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 289,
+          "git_oid": "9dcc645e5dea31c0765f491fd8085a71d776dc86"
+        },
+        {
+          "path": "README.md",
+          "size": 9049,
+          "git_oid": "c73afe09bfbae050baec1a0b01151199510ab4c7"
+        },
+        {
+          "path": "config.json",
+          "size": 1843,
+          "git_oid": "cb41afcd12aa16f82508d598f0be45cdcc727383"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 1538470688,
+          "sha256": "32f7730abd711fecf5431ff0296e4d5939e876c9e8992168b5e539aa409cae6f"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-tspulse-r1@2e64fcdc2a06d3565dfadaf0065c0ab5055f80f2": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 9248,
+          "git_oid": "d679de0f4e0d86a429eaba4167cdd7be1da04046"
+        },
+        {
+          "path": "config.json",
+          "size": 3521,
+          "git_oid": "56e2535bda959c392f117671222edcb091062ba3"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 4374640,
+          "sha256": "57fa03b67d1473a7253ac37801b24c391d1fa931395db986743e2f59e556b9ac"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-tspulse-r1@66cfb5464ed5e5a5cd7f5df1339af4e51461d955": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 6986,
+          "git_oid": "62b14df3f123af93b0712e654e3c79238f396474"
+        },
+        {
+          "path": "config.json",
+          "size": 3508,
+          "git_oid": "79f5d18b982bd8f2071806b1ec272dd32f285630"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 1899468,
+          "sha256": "71fddf719ebe8e8c64eaec5769620935af48263dc35e4ce6f3f88f7708e973e1"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-tspulse-r1@b12164578f7b893ada0028c00d292ba10383d25a": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 6986,
+          "git_oid": "62b14df3f123af93b0712e654e3c79238f396474"
+        },
+        {
+          "path": "config.json",
+          "size": 3522,
+          "git_oid": "97bfe54c22c81913dc49e6efba0b198045ace32e"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 4305624,
+          "sha256": "b9332ae796ec7c313f991ed32dbec62c29a8e673281decb7308f955bdda7aae0"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r1@79e7d30a589020d49b1babcd89d4c3799813553d": {
+      "files": [
+        {
+          "path": "config.json",
+          "size": 1193,
+          "git_oid": "c6050ecd65a505461e10158d90c20c293833a882"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "babac55572610cf59da0e8a71a4203ed6f2a7ab9"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 3804872,
+          "sha256": "52b46320096e115cbac8b4cf42c0cd37d71def0ac9ddcfcbec6621e3d99b0f20"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r1@f04bebdd4c13475b006ce72672e74c9dc28871dc": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 12386,
+          "git_oid": "7f732ee4eab5c04fbfe45cb70f0f69b6d1ff71fb"
+        },
+        {
+          "path": "config.json",
+          "size": 1187,
+          "git_oid": "eee0e527833507fcd808099570256478c0178ba2"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "babac55572610cf59da0e8a71a4203ed6f2a7ab9"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 3240592,
+          "sha256": "30f8d9be619518e18c4c15c6ee504e491b9624b48e251661cd5f967bce097731"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@0009f51f52c87473e60ff3a03cd8633ee85d61e8": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 31,
+          "git_oid": "7b95401dc46245ac339fc25059d4a56d90b4cde5"
+        },
+        {
+          "path": "config.json",
+          "size": 1651,
+          "git_oid": "6e7c65a16ac1ebc5f5dbd90f001a896aefd38feb"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "1299bb0811f39e4c6d25bdc74c07c7c6f55c7349"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 4224600,
+          "sha256": "05e55d45980ad904de5fd2ff5c41b401234073e450acf09fc6152bb99016ced8"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@1a382618f3c5b63836281ad632e54724e55e85a5": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 31,
+          "git_oid": "7b95401dc46245ac339fc25059d4a56d90b4cde5"
+        },
+        {
+          "path": "config.json",
+          "size": 1566,
+          "git_oid": "21d820ea34302fced5a845cfa9b20b6e9999810c"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "babac55572610cf59da0e8a71a4203ed6f2a7ab9"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 11879480,
+          "sha256": "5af4b472920903f243b289e08aec727e80e3755d51dc7c3627a7f422f9190140"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@25f4a00a25e1d0b67c40a10b06645d72e2266929": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 31,
+          "git_oid": "7b95401dc46245ac339fc25059d4a56d90b4cde5"
+        },
+        {
+          "path": "config.json",
+          "size": 1651,
+          "git_oid": "509478262814efbefbb4d99ceff8a5a6118c2032"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "1299bb0811f39e4c6d25bdc74c07c7c6f55c7349"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 3634200,
+          "sha256": "748437cbdbe19030679445aa12737bd14a983ee8d8aa9e8610e317275e0547d5"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@3a31783dd34f7d051e3e0ff2379435f4c0604cad": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 31,
+          "git_oid": "7b95401dc46245ac339fc25059d4a56d90b4cde5"
+        },
+        {
+          "path": "config.json",
+          "size": 1654,
+          "git_oid": "837f2890ef5774f8d24a51f0e64fe4e66b2cc117"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "1299bb0811f39e4c6d25bdc74c07c7c6f55c7349"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 16993784,
+          "sha256": "4f1d48ba5e95cda1a025b9d4ceb60450da2fe3c9be36edc6871ca9036215c297"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@3ca910a81018c6a6159a02e2505f3d62c39e91a4": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 31,
+          "git_oid": "7b95401dc46245ac339fc25059d4a56d90b4cde5"
+        },
+        {
+          "path": "config.json",
+          "size": 1655,
+          "git_oid": "0ae91a4a8e13a00a21f678ea022b3fc30ae1e84b"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "1299bb0811f39e4c6d25bdc74c07c7c6f55c7349"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 20014352,
+          "sha256": "775a0054747ab1ba11e6c363e1a391cfa6ea4a582080e0c89bc539c0d790a415"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@631e9f15b5cf8f5f29f83b6a72952b4d19d1d15a": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 31,
+          "git_oid": "7b95401dc46245ac339fc25059d4a56d90b4cde5"
+        },
+        {
+          "path": "config.json",
+          "size": 1654,
+          "git_oid": "a1dc74b03a2e42a751c7168aba36276569390451"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "1299bb0811f39e4c6d25bdc74c07c7c6f55c7349"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 13846520,
+          "sha256": "9eadd0cac2f61a23f0c12d5065303d9e66c14fc7b7637e763403e9e1cbf2222b"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@bcfc4a497430a228afcbaf378f18f316642ece2a": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 31,
+          "git_oid": "7b95401dc46245ac339fc25059d4a56d90b4cde5"
+        },
+        {
+          "path": "config.json",
+          "size": 1651,
+          "git_oid": "61c12e0fe317e2c7248721aa7e808ab92a2b4984"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "1299bb0811f39e4c6d25bdc74c07c7c6f55c7349"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 5799000,
+          "sha256": "db3c51b1321c8f87cd0cfb10a48f896741a314349519e1a14714160bbabe574b"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@c6255e0d68d795a121d10c0889bdfc8684319076": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 31,
+          "git_oid": "7b95401dc46245ac339fc25059d4a56d90b4cde5"
+        },
+        {
+          "path": "config.json",
+          "size": 1654,
+          "git_oid": "fe89cc7d0aebce747d4d331bcf25133e52765d23"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "1299bb0811f39e4c6d25bdc74c07c7c6f55c7349"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 12666296,
+          "sha256": "74420beb96c4b0c9af145da299244b0273a294a81072ac80825667e8161eb594"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@d6a79570cac0f33d526601cd3a0fc7c80a8f9a2f": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 18233,
+          "git_oid": "4c00db826f5c4d4d7ef741fba28b4d7251112551"
+        },
+        {
+          "path": "config.json",
+          "size": 1563,
+          "git_oid": "09e937ef5082573c0785a180f23753110b78696c"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "babac55572610cf59da0e8a71a4203ed6f2a7ab9"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 3240592,
+          "sha256": "a706726a7eb01bbcb42994b7dcb3c06ea9557898dbae8d480eb04fe8ccb89710"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@ee7a2930c0f7e3ad9860e41174e8a6c936af1328": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 31,
+          "git_oid": "7b95401dc46245ac339fc25059d4a56d90b4cde5"
+        },
+        {
+          "path": "config.json",
+          "size": 1655,
+          "git_oid": "990fee5d1089c4d3072495c183c67dcc4a8b8491"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "1299bb0811f39e4c6d25bdc74c07c7c6f55c7349"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 13524176,
+          "sha256": "fbabdacc2b66ed13bf57a03da16f60d8e36a2b69bb6aaf27a1a7f948d331325f"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@f34db3be503935a15a0381963eeeda0b0bedd309": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 31,
+          "git_oid": "7b95401dc46245ac339fc25059d4a56d90b4cde5"
+        },
+        {
+          "path": "config.json",
+          "size": 1655,
+          "git_oid": "522e2a4d24a02c3b916e6e089ceb2bd0d912c276"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "1299bb0811f39e4c6d25bdc74c07c7c6f55c7349"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 15294224,
+          "sha256": "b0334346400a0e8ae13cbdc4dea41a52f6513b98f70552a103906dd7d64b9171"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r2@f6ed09d67cf42e4877f7fa33d98326911385693d": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 31,
+          "git_oid": "7b95401dc46245ac339fc25059d4a56d90b4cde5"
+        },
+        {
+          "path": "config.json",
+          "size": 1567,
+          "git_oid": "cbabf948941e959a8ee2e78f249451a1031646b3"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 69,
+          "git_oid": "babac55572610cf59da0e8a71a4203ed6f2a7ab9"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 12344144,
+          "sha256": "559ef888f0fbb79ec54a2dbf7108ac3d13bec5a4da147de63cf11e5deb4260d1"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r3@7b070728ff280ee2bb682bd8dfbe71da21ca2c7c": {
+      "files": [
+        {
+          "path": "config.json",
+          "size": 2674,
+          "git_oid": "a34841de2439c1e453e12a5e202836f36af76f73"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 21441800,
+          "sha256": "8372cf7a0be542fd56b047b190e84bb5eea1cb384d7e60aa0ec32080b9c7bd08"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r3@aa610521c42d25c3a1ba03ad0d3d1e637b2c8d08": {
+      "files": [
+        {
+          "path": "config.json",
+          "size": 2403,
+          "git_oid": "8115de72c3c14fc2254884c7d4d536522c41278c"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 58364228,
+          "sha256": "66c9a900c99cdd597e051ee311f551827767b520781db98ff2fcaf1171c0cf76"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r3@b1653372d5c20842e29d565a67a3c3b4b2ccb09b": {
+      "files": [
+        {
+          "path": "config.json",
+          "size": 2402,
+          "git_oid": "602ad49545bf91e0d420ee3ed8b3aec33cd931fb"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 52513716,
+          "sha256": "c3d27b5bc57ecf3f976f20215d24a06b7fc9dbfe70e1615d155242a03e11c62d"
+        }
+      ]
+    },
+    "ibm-granite/granite-timeseries-ttm-r3@c6da085bc334cb37b268c2312bc45f859cd316c9": {
+      "files": [
+        {
+          "path": "config.json",
+          "size": 2402,
+          "git_oid": "1ba77a614b284e96373cf1b04b7c2c4d2877a0fe"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 41748356,
+          "sha256": "6a6b43b84645492243dac31d826d324fc1359922b05fe35fb1dc3d767049bd35"
+        }
+      ]
+    },
+    "mistralai/Timestral-28M@49b26409ac87b5935539a5d8ffe7f397b720db47": {
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 1695,
+          "git_oid": "84f5934373961902a63503ab5563636a2d9e2c05"
+        },
+        {
+          "path": "README.md",
+          "size": 4552,
+          "git_oid": "e9b2a03f9b169f0888dc762e8fdeb37459bcd4f1"
+        },
+        {
+          "path": "config.json",
+          "size": 961,
+          "git_oid": "701263f646d492639c89f0297ca821c385c27413"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 111296464,
+          "sha256": "dfc83c6220937ce5fc6687b35a4df94cd25e28a2cfe6fb92a23dad6301b2015d"
+        }
+      ]
+    },
+    "mistralai/Timestral-5M@bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f": {
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 1695,
+          "git_oid": "84f5934373961902a63503ab5563636a2d9e2c05"
+        },
+        {
+          "path": "README.md",
+          "size": 4546,
+          "git_oid": "7593a2f1329ae566140b8a366b9db980f8853b71"
+        },
+        {
+          "path": "config.json",
+          "size": 904,
+          "git_oid": "a33b0f8c10d759d9b16066eeed2bd8f1601baea1"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 20843960,
+          "sha256": "7ace108c4987e7f2a99a75a445240019d1d31c2117139d1bd05ffdfd25aca738"
+        }
+      ]
+    },
+    "paris-noah/MantisV2@8f6ca35cb54ab14b120618943c6fca5ddf5a76a6": {
+      "files": [
+        {
+          "path": "README.md",
+          "size": 123,
+          "git_oid": "2e4a5b389eb9509631330d0eb74f684c6f0b5bab"
+        },
+        {
+          "path": "config.json",
+          "size": 375,
+          "git_oid": "4d90e4fd3deaa19798e5c9e6af91d41883c8987c"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 16771648,
+          "sha256": "49d46d9a49cccdc87c46f4e0088fa52c0a6ef7eb4c13de5cc9815426b7b17ab1"
+        }
+      ]
+    },
+    "thu-sail-lab/Time-RCD@0880420070a524efe14d7e163b34dcca90d2be1b": {
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 10784,
+          "git_oid": "5853cb15c0f5eb5adff96eab0de9ac85051f016e"
+        },
+        {
+          "path": "README.md",
+          "size": 6366,
+          "git_oid": "56bc4b92f39f0501acb464ba150a1b78a5268b47"
+        },
+        {
+          "path": "best_model/pretrain_checkpoint_best_uni.pth",
+          "size": 444828860,
+          "sha256": "be8906c6a62f16cedd8fe0fe48ef11c4363099633ed6ba8780af819337f7ffaa"
+        },
+        {
+          "path": "config.json",
+          "size": 514,
+          "git_oid": "a64b89becd76aaafff7101e19b971a0e916a1ed9"
+        },
+        {
+          "path": "model.safetensors",
+          "size": 148240612,
+          "sha256": "0ee52a69b6f242d8178ce85910348d8e95126681ef93dc283356a8929ecb046c"
+        },
+        {
+          "path": "preprocessor_config.json",
+          "size": 209,
+          "git_oid": "138d09c1d76b26cc6b15547bbbb1f17466057e27"
+        }
+      ]
+    }
+  }
+}
