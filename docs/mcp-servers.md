@@ -20,14 +20,14 @@ This serves streamable HTTP at `http://127.0.0.1:8000/mcp`. The launcher has no 
 | Utilities | Catalog records | `CATALOG_DBNAME` |
 | FMSR | Stored failure modes | `FAILURE_MODE_DBNAME` |
 | WO | Work orders and failure-code references | `WO_DBNAME`, `FAILURE_CODE_DBNAME` |
-| TSFM | Model and feature catalogs, runs, results, plans and shared files | `MODEL_CATALOG_DBNAME`, `FEATURE_CATALOG_DBNAME`, `TSFM_WORKDIR`, `TSFM_DATA_ROOTS` |
+| TSFM | Model and feature catalogs, runs, results, plans and shared files | `MODEL_CATALOG_DBNAME`, `FEATURE_CATALOG_DBNAME`, `TSFM_WORKDIR`, `TSFM_DATA_ROOTS`; optional `TSFM_MODEL_INVENTORY`, `TSFM_DEVICE`, `TSFM_WEIGHT_ROOTS`, `TSFM_OPERATIONAL_METADATA` |
 | Vibration | Vibration records and in-process analysis handles | `VIBRATION_DBNAME` |
 
 Database-backed tools use `COUCHDB_URL`, `COUCHDB_USERNAME` and `COUCHDB_PASSWORD`. Supply task-scoped credentials and disposable state; startup does not seed data automatically. Missing data is not proof of an empty dataset. Scientific tools require the scientific dependencies or server image. The runtime images exclude the sample data and catalogs in the source checkout.
 
 FMSR exposes only stored-mode lookup and persistence. It does not expose failure-mode generation or sensor-mapping tools and requires no LLM credentials. WO exposes nine read tools and six writes; set `AOB_READONLY=1` to omit all six write tools. Completion uses `COMP`; cancellation uses `CAN`.
 
-TSFM treats feature-card code as stored data. It neither runs that code nor exposes `register_feature` or `new_feature_version` over MCP. `register_finetuned` records the location and lineage of an existing checkpoint. `hf_stats` requires network access to the public Hugging Face metadata service. Other model execution depends on the explicitly provisioned resource and task policy.
+TSFM treats feature-card code as stored data. It neither runs that code nor exposes `register_feature` or `new_feature_version` over MCP. `register_finetuned` records the location, checksum and lineage of a trial-local checkpoint. See the [model catalogue guide](tsfm-model-catalogue.md). `hf_stats` requires network access to the public Hugging Face metadata service. Other model execution depends on the explicitly provisioned resource and task policy.
 
 ## iot — 12 tools
 

@@ -110,6 +110,8 @@ def parse_csv(path, cfg) -> list:
 def parse_json(path) -> list:
     with open(path) as f:
         data = json.load(f)
+    if isinstance(data, dict) and "catalog_id" in data and isinstance(data.get("models"), list):
+        return data["models"]  # versioned TSFM catalogue; init_data validates it first
     return data if isinstance(data, list) else [data]
 
 
@@ -117,8 +119,9 @@ def _parse_file(path, cfg) -> list:
     return parse_csv(path, cfg) if cfg.get("format") == "csv" else parse_json(path)
 
 
-def _collect_docs(key, source, cfg, base_dir=None) -> list:
-    """Resolve a manifest source ("default"/path/dir/list/inline docs) to parsed docs.
+def source_items(key, source, cfg, base_dir=None) -> list:
+    """Expand a manifest source ("default"/path/dir/list/inline docs) to inline docs (dict)
+    and file paths (str), in order. Paths are not checked for existence.
 
     Relative data paths resolve against the scenario folder (``base_dir``), then its parent
     (so a sibling ``shared/`` corpus is reachable as ``shared/...``), then ``_HERE``. With
@@ -142,16 +145,25 @@ def _collect_docs(key, source, cfg, base_dir=None) -> list:
             return sorted(glob.glob(os.path.join(p, "*" + ext)))
         return [p]
 
-    docs = []
+    items = []
     for item in source if isinstance(source, list) else [source]:
         if isinstance(item, dict):
-            docs.append(item)  # inline document
+            items.append(item)
         elif isinstance(item, str):
-            for fp in files_from(item):
-                if not os.path.isfile(fp):
-                    logger.warning("data file not found: %s", fp)
-                    continue
-                docs += _parse_file(fp, cfg)
+            items += files_from(item)
+    return items
+
+
+def _collect_docs(key, source, cfg, base_dir=None) -> list:
+    """Resolve a manifest source to parsed docs. Missing files are logged and skipped."""
+    docs = []
+    for item in source_items(key, source, cfg, base_dir):
+        if isinstance(item, dict):
+            docs.append(item)  # inline document
+        elif os.path.isfile(item):
+            docs += _parse_file(item, cfg)
+        else:
+            logger.warning("data file not found: %s", item)
     return docs
 
 

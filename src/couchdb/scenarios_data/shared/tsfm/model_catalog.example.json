@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "catalog_id": "example-site",
+  "catalog_version": "1",
+  "description": "Synthetic example of a custom catalogue: one public checkpoint and one estimator.",
+  "models": [
+    {
+      "model_id": "site_ttm_512_96",
+      "version": "1",
+      "status": "active",
+      "availability": "provisionable",
+      "description": "Granite TinyTimeMixer R2. Reads the last 512 points and forecasts up to 96 steps.",
+      "model_family": "TinyTimeMixer",
+      "task_ids": ["tsfm_forecasting"],
+      "context_length": 512,
+      "prediction_length": 96,
+      "training_regime": "zero_shot",
+      "sktime_class": "sktime.forecasting.ttm.TinyTimeMixerForecaster",
+      "params": {"model_path": "ibm-granite/granite-timeseries-ttm-r2", "revision": "d6a79570cac0f33d526601cd3a0fc7c80a8f9a2f", "fit_strategy": "zero-shot"},
+      "checkpoint": {"repo_id": "ibm-granite/granite-timeseries-ttm-r2", "revision": "d6a79570cac0f33d526601cd3a0fc7c80a8f9a2f", "ref": "main"},
+      "capabilities": {"through_mcp": "point forecast of one target"},
+      "runtime": {"profile": "scientific", "hardware": "cpu"},
+      "license": {"id": "apache-2.0", "class": "permissive"},
+      "tags": ["ttm"]
+    },
+    {
+      "model_id": "site_naive",
+      "version": "1",
+      "status": "active",
+      "availability": "classical",
+      "description": "Repeats the last observed value.",
+      "task_ids": ["tsfm_forecasting"],
+      "training_regime": "fit_on_series",
+      "sktime_class": "sktime.forecasting.naive.NaiveForecaster",
+      "params": {"strategy": "last"},
+      "capabilities": {"through_mcp": "point forecast of one target"},
+      "runtime": {"profile": "scientific", "hardware": "cpu"},
+      "license": {"id": "bsd-3-clause", "class": "permissive"},
+      "tags": ["classical"]
+    }
+  ]
+}

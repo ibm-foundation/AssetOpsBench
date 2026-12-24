@@ -7,6 +7,8 @@ services:
       IOT_DBNAME: iot
       WO_DBNAME: workorder
       VIBRATION_DBNAME: vibration
+      # Optional TSFM catalogue override: a path inside the container. Empty = manifest.
+      AOB_MODEL_CATALOG: ${AOB_MODEL_CATALOG:-}
     ports:
       - "5984:5984"
     volumes:

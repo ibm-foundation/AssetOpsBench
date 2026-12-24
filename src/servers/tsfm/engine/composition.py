@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from couchdb.tsfm_adapters import EMBEDDING_CLASSES
+
 warnings.filterwarnings("ignore")
 
 RUNS = "tsfm_runs"
@@ -70,6 +72,11 @@ def _resolve_estimator(spec: dict, store=None):
         card = model_store.get_model(store, spec["model_id"])
         if not card:
             raise ValueError(f"model '{spec['model_id']}' not in catalog")
+        if card.get("sktime_class") in EMBEDDING_CLASSES:
+            raise ValueError(
+                f"model '{spec['model_id']}' is an embedding, not an estimator: name it in "
+                "recipe['transforms'] of a tabular recipe and choose a downstream estimator"
+            )
         merged = {
             **card,
             "params": {**(card.get("params") or {}), **(spec.get("params") or {})},
@@ -422,10 +429,10 @@ def _lib_features(X, subset=None):
     return F, colnames
 
 
-def _tabular_features(X, recipe, y=None):
+def _tabular_features(X, recipe, y=None, store=None):
     """Compile the recipe's transforms into a tabular feature matrix (the FeatureUnion).
-    A transform spec may be: {extractors:[names]} (our library), {sktime_class:...} (an sktime
-    panel transformer, soft-deps permitting), or {flops_select:true} (extract the full library
+    A transform spec may be: {extractors:[names]} (our library), {model_id:...} (a catalog
+    embedding card), {sktime_class:...} (an sktime panel transformer, soft-deps permitting), or {flops_select:true} (extract the full library
     then keep columns the multi-config FLOps scorers rank above the rest)."""
     transforms = recipe.get("transforms")
     if not transforms:
@@ -446,9 +453,17 @@ def _tabular_features(X, recipe, y=None):
             F, nm = _lib_features(X, t["extractors"])
             parts.append(F)
             names += nm
-        elif t.get("sktime_class"):
+        elif t.get("model_id") or t.get("sktime_class"):
             from ..substrate import resolver as R
 
+            if t.get("model_id"):
+                card = model_store_get(store, t["model_id"]) if store is not None else None
+                if not card:
+                    raise ValueError(f"model '{t['model_id']}' not in catalog")
+                if card.get("sktime_class") not in EMBEDDING_CLASSES:
+                    raise ValueError(f"model '{t['model_id']}' is not an embedding; use it as "
+                                     "recipe['estimator']")
+                t = {**card, "params": {**(card.get("params") or {}), **(t.get("params") or {})}}
             tr = R.resolve(t)
             Ft = np.nan_to_num(
                 np.asarray(tr.fit_transform(_as_panel(X))).reshape(len(X), -1)
@@ -505,7 +520,7 @@ def run_tabular_recipe(
     from sklearn.model_selection import cross_val_score
 
     task = recipe.get("task", "tsfm_classification")
-    F, feat_names = _tabular_features(X, recipe, y)
+    F, feat_names = _tabular_features(X, recipe, y, store)
     regime = (
         _recipe_regime(recipe, store)
         if "estimator" in recipe or "ensemble" in recipe

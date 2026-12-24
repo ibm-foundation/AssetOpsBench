@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AssetOpsBench TSFM model catalogue, schema 1.0",
+  "description": "Structure of a versioned catalogue. couchdb/tsfm_catalog.py is the enforcing validator: it adds the checks JSON Schema cannot express (unique ids, estimator allowlist, path safety, checkpoint and params agreement). A bare list of cards is still accepted as the legacy format.",
+  "type": "object",
+  "required": ["schema_version", "catalog_id", "catalog_version", "models"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "schema_version": {"type": "string", "pattern": "^1\\.\\d+$", "description": "Format version. A new minor version only adds optional fields."},
+    "catalog_id": {"type": "string", "minLength": 1, "description": "Stable name of this catalogue."},
+    "catalog_version": {"type": "string", "minLength": 1, "description": "Version of the content. Change it with every edit."},
+    "description": {"type": "string"},
+    "models": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/card"}},
+    "candidates": {"type": "array", "items": {"$ref": "#/$defs/candidate"}, "description": "Models that were assessed and are not executable. Never loaded into CouchDB."}
+  },
+  "$defs": {
+    "task": {"enum": ["tsfm_forecasting", "tsfm_regression", "tsfm_classification", "tsfm_clustering", "tsfm_anomaly_detection", "tsfm_imputation", "tsfm_similarity_search", "tsfm_evaluation"]},
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "length": {"type": ["integer", "null"], "minimum": 0},
+    "checkpoint": {
+      "type": "object",
+      "required": ["repo_id", "revision"],
+      "additionalProperties": false,
+      "properties": {
+        "repo_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$"},
+        "revision": {"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "Full commit hash. Branch names move, so they are not accepted here."},
+        "ref": {"$ref": "#/$defs/id", "description": "Upstream branch the revision came from, for information and offline lookup by name."},
+        "file": {"type": "string", "description": "File inside the repository, for adapters that load a single file."}
+      }
+    },
+    "card": {
+      "type": "object",
+      "required": ["model_id", "version", "status", "availability", "description", "task_ids", "capabilities", "runtime", "license"],
+      "properties": {
+        "model_id": {"$ref": "#/$defs/id", "description": "Stable id. Never reuse one for different weights."},
+        "version": {"type": "string", "minLength": 1, "description": "Card version. Raise it when weights, params or metadata change."},
+        "alias_of": {"$ref": "#/$defs/id", "description": "Another card with the same weights."},
+        "status": {"enum": ["active", "experimental", "deprecated", "superseded"], "description": "Discovery tools list active cards by default."},
+        "availability": {"enum": ["provisionable", "requires_runtime", "requires_adapter", "experimental", "restricted", "deprecated", "classical", "negative_control"], "description": "What stands between this card and offline execution."},
+        "description": {"type": "string", "minLength": 3, "description": "Neutral. No scores, tuning advice or recommendations."},
+        "model_family": {"type": "string"},
+        "architecture": {"type": "string"},
+        "task_ids": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/task"}, "description": "Only tasks that an MCP tool can execute with this card."},
+        "usage_modes": {"type": "array", "items": {"type": "string"}},
+        "context_length": {"$ref": "#/$defs/length", "description": "Longest history the checkpoint uses. null when the publisher states none."},
+        "prediction_length": {"$ref": "#/$defs/length", "description": "Longest horizon in one pass. null when there is no fixed one."},
+        "provenance": {"type": "string"},
+        "domain": {"type": "string"},
+        "training_regime": {"enum": ["zero_shot", "fit_on_series", "fine_tune"], "description": "What fit() does. Required because wrappers differ."},
+        "sktime_class": {"type": ["string", "null"], "description": "Adapter class. Must be in couchdb/tsfm_adapters.py; the catalogue cannot add one."},
+        "params": {"type": "object", "description": "Constructor arguments. Data only."},
+        "param_hints": {"type": "object"},
+        "checkpoint": {"$ref": "#/$defs/checkpoint"},
+        "hf_repo": {"type": "string"},
+        "capabilities": {
+          "type": "object",
+          "required": ["through_mcp"],
+          "additionalProperties": false,
+          "properties": {
+            "native_multivariate": {"type": "boolean"},
+            "historical_covariates": {"type": "boolean"},
+            "known_future_covariates": {"type": "boolean"},
+            "missing_values": {"type": "boolean", "description": "Accepts NaN input. Omitted when unverified."},
+            "probabilistic": {"type": "boolean"},
+            "fine_tuning": {"enum": ["supported", "not_supported", "unverified"], "description": "Whether the published model can be fine-tuned. Not a statement about this server."},
+            "through_mcp": {"type": "string", "description": "The part of the above that the MCP tools expose."}
+          }
+        },
+        "runtime": {
+          "type": "object",
+          "required": ["profile"],
+          "additionalProperties": false,
+          "properties": {
+            "profile": {"enum": ["scientific", "preloaded", "extended", "source_adapters", "operator"]},
+            "hardware": {"enum": ["cpu", "gpu"], "description": "gpu when the publisher says the model needs one."},
+            "parameters": {"type": "integer", "minimum": 1, "description": "From the published weight file. Omitted when unverified."}
+          }
+        },
+        "license": {
+          "type": "object",
+          "required": ["id", "class"],
+          "additionalProperties": false,
+          "properties": {
+            "id": {"type": "string"},
+            "class": {"enum": ["permissive", "conditional", "non_commercial", "unverified"]},
+            "url": {"type": "string"}
+          }
+        },
+        "tags": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "candidate": {
+      "type": "object",
+      "required": ["candidate_id", "name", "category", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "candidate_id": {"$ref": "#/$defs/id"},
+        "name": {"type": "string"},
+        "category": {"enum": ["requires_runtime", "requires_adapter", "experimental", "restricted", "deprecated"]},
+        "reason": {"type": "string", "minLength": 3},
+        "task_ids": {"type": "array", "items": {"$ref": "#/$defs/task"}},
+        "checkpoint": {"$ref": "#/$defs/checkpoint"},
+        "license": {"type": "string"},
+        "source": {"type": "string"}
+      }
+    }
+  }
+}

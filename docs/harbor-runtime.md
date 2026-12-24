@@ -45,6 +45,7 @@ The [standalone developer Compose file](../src/couchdb/docker-compose.yaml) publ
 
 - With no scenario ID, the loader uses `default/manifest.json` under `SCENARIOS_DATA_DIR` (by default `src/couchdb/scenarios_data`). Set `DEFAULT_MANIFEST` to override that file.
 - With an ID, the loader checks `scenario_<id>/manifest.json` and then the legacy `scenario_<id>.json`. An unknown ID fails before the load.
+- `--model-catalog FILE` or `AOB_MODEL_CATALOG` replaces the [TSFM model catalogue](tsfm-model-catalogue.md#use-another-catalogue). It is validated before any database changes.
 - `--reset` and `--reset-only` drop **all non-system databases** unless restricted by `--managed-only`. Review `uv run python -m couchdb.init_data --help` before using these options.
 
 The HTTP launcher binds to `127.0.0.1` by default. Within an isolated Compose network, bind the service to all container interfaces so peers can reach it. Keep the port unpublished. The `--allowed-host` option checks the HTTP Host header for DNS rebinding protection. The launcher does not authenticate clients. Use an authenticated gateway for remote access.

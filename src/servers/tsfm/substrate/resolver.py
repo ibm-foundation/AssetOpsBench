@@ -8,7 +8,11 @@ fine-tuned, lineage, and benchmark metadata.
 from __future__ import annotations
 
 import importlib
+import os
+import re
 from typing import Any, List, Optional
+
+from couchdb.tsfm_adapters import ALLOWED_CLASSES, CHECKPOINT_ADAPTERS, is_allowed  # noqa: F401 - ALLOWED_CLASSES is part of this module's API
 
 from . import sktime_fixes
 
@@ -32,75 +36,7 @@ _TARGET_KEY = "_target_"
 # input (inline sktime_class, nested _target_, catalog cards the agent can rewrite), so an
 # open import ran any callable, e.g. subprocess.Popen. Operators extend the list with
 # TSFM_EXTRA_ESTIMATOR_CLASSES (comma-separated exact paths).
-ALLOWED_CLASSES = frozenset({
-    "sktime.forecasting.compose.RecursiveTabularRegressionForecaster",
-    "sktime.forecasting.ttm.TinyTimeMixerForecaster",
-    "sktime.forecasting.chronos.ChronosForecaster",
-    "sktime.forecasting.timesfm.TimesFMForecaster",
-    "sktime.forecasting.timesfm2.TimesFM2Forecaster",
-    "sktime.forecasting.moirai.MOIRAIForecaster",
-    "sktime.forecasting.moirai2.Moirai2Forecaster",
-    "sktime.forecasting.toto2.Toto2Forecaster",
-    "sktime.forecasting.kronos.KronosForecaster",
-    "sktime.forecasting.momentfm.MomentFMForecaster",
-    "sktime.forecasting.timemoe.TimeMoEForecaster",
-    "sktime.forecasting.patch_tst.PatchTSTForecaster",
-    "sktime.forecasting.patch_tsmixer.PatchTSMixerForecaster",
-    "sktime.forecasting.naive.NaiveForecaster",
-    "sktime.forecasting.theta.ThetaForecaster",
-    "sktime.forecasting.arima.ARIMA",
-    "sktime.forecasting.arima.AutoARIMA",
-    "sktime.forecasting.conformal.ConformalIntervals",
-    "sktime.detection.tspulse.TSPulseAnomalyDetector",
-    "sktime.detection.hampel.HampelDetector",
-    "sktime.detection.lof.SubLOF",
-    "sktime.detection.adapters._pyod.PyODDetector",
-    "sktime.detection.dummy._zero_an.ZeroAnomalies",
-    "pyod.models.iforest.IForest",
-    "sktime.classification.foundation_models.tspulse.TSPulseClassifier",
-    "sklearn.ensemble.RandomForestClassifier",
-    "sktime.clustering.k_means.TimeSeriesKMeans",
-    "sktime.clustering.k_medoids.TimeSeriesKMedoids",
-    "sktime.clustering.dbscan.TimeSeriesDBSCAN",
-    "sktime.clustering.kernel_k_means.TimeSeriesKernelKMeans",
-    "sktime.clustering.agglomerative.TimeSeriesAgglomerativeClustering",
-    # forecasting `transforms` (TransformedTargetForecaster steps) and their nested parts
-    "sktime.transformations.series.detrend.Detrender",
-    "sktime.transformations.series.detrend.Deseasonalizer",
-    "sktime.transformations.series.detrend.ConditionalDeseasonalizer",
-    "sktime.transformations.series.difference.Differencer",
-    "sktime.transformations.series.boxcox.LogTransformer",
-    "sktime.transformations.series.boxcox.BoxCoxTransformer",
-    "sktime.transformations.series.exponent.ExponentTransformer",
-    "sktime.transformations.series.exponent.SqrtTransformer",
-    "sktime.transformations.series.impute.Imputer",
-    "sktime.transformations.series.outlier_detection.HampelFilter",
-    "sktime.transformations.series.adapt.TabularToSeriesAdaptor",
-    "sktime.forecasting.trend.PolynomialTrendForecaster",
-    "sktime.forecasting.trend.TrendForecaster",
-    "sklearn.preprocessing.StandardScaler",
-    "sklearn.preprocessing.MinMaxScaler",
-    "sklearn.preprocessing.RobustScaler",
-    # run_tabular_recipe transforms
-    "sktime.transformations.series.summarize.SummaryTransformer",
-    "sktime.transformations.panel.catch22.Catch22",
-    "sktime.transformations.panel.rocket.Rocket",
-    "sktime.transformations.panel.rocket.MiniRocket",
-    "sktime.transformations.panel.rocket.MiniRocketMultivariate",
-    # run_tabular_recipe estimators: regression / classification / clustering
-    "sklearn.ensemble.RandomForestRegressor",
-    "sklearn.ensemble.ExtraTreesRegressor",
-    "sklearn.ensemble.GradientBoostingRegressor",
-    "sklearn.linear_model.LinearRegression",
-    "sklearn.linear_model.Ridge",
-    "sklearn.linear_model.Lasso",
-    "sklearn.neighbors.KNeighborsRegressor",
-    "sklearn.ensemble.ExtraTreesClassifier",
-    "sklearn.ensemble.GradientBoostingClassifier",
-    "sklearn.linear_model.LogisticRegression",
-    "sklearn.neighbors.KNeighborsClassifier",
-    "sklearn.cluster.KMeans",
-})
+# The list lives in couchdb/tsfm_adapters.py so the catalogue loader enforces the same one.
 
 
 def _import_target(path: str):
@@ -108,12 +44,9 @@ def _import_target(path: str):
 
     The check runs before the import, so a refused path never loads its module.
     """
-    import os
-
     if not isinstance(path, str):
         raise TypeError("estimator target must be a dotted class path")
-    extra = {p.strip() for p in os.environ.get("TSFM_EXTRA_ESTIMATOR_CLASSES", "").split(",")}
-    if path not in ALLOWED_CLASSES and path not in extra - {""}:
+    if not is_allowed(path):
         raise ValueError(f"'{path}' is not an allowed estimator class; use a catalog model_id")
     module, name = path.rsplit(".", 1)
     imported = importlib.import_module(module)
@@ -159,12 +92,36 @@ def _build(spec: Any) -> Any:
     return spec
 
 
+def place(card: dict) -> dict:
+    """Put a pretrained model on TSFM_DEVICE (cpu, cuda or cuda:N), whatever its card says."""
+    device = os.environ.get("TSFM_DEVICE", "").strip()
+    adapter = CHECKPOINT_ADAPTERS.get(card.get("sktime_class"))
+    if not device or not adapter or not adapter.device_param:
+        return card
+    if not re.fullmatch(r"cpu|cuda(:\d+)?", device):
+        raise ValueError("TSFM_DEVICE must be cpu, cuda or cuda:N")
+    outer, _, inner = adapter.device_param.partition(".")
+    params = dict(card.get("params") or {})
+    if inner:
+        params[outer] = {**(params.get(outer) or {}), inner: device}
+    else:
+        params[outer] = device
+    return {**card, "params": params}
+
+
 def resolve(card: dict):
     """Instantiate the sktime estimator a catalog card points at.
 
     Card `params` are realized with `_build`, so any nested `_target_` estimator specs
     (e.g. the PyOD adapter's `estimator`) are constructed before the outer estimator.
+
+    When the runtime has a model inventory (TSFM_MODEL_INVENTORY), a card with a pinned
+    `checkpoint` is bound to the provisioned local copy of that exact revision, and a pinned
+    checkpoint that was not provisioned is an error rather than a fallback.
     """
+    from . import inventory
+
+    card = place(inventory.bind(card))
     path = card.get("sktime_class")
     if not path:
         raise ValueError(f"card '{card.get('model_id')}' has no sktime_class")
@@ -194,6 +151,13 @@ _FM_KEYS = (
     "lagllama",
     "hftransformers",
     "tspulse",
+    "toto",
+    "flowstate",
+    "tirex",
+    "sundial",
+    "kronos",
+    "timestral",
+    "timercd",
 )
 
 # Params that signal an *opt-in* fine-tune on a foundation model. NOTE these are matched by
