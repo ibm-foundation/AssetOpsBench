@@ -1,8 +1,8 @@
 ## Description
 ## Type of Change
-- [ ] New Benchmark Scenario (Industry/Asset type)
-- [ ] Evaluation Metric / Scorer
-- [ ] Agentic Orchestration Logic (ReAct, Plan-Execute, etc.)
+- [ ] MCP server / tool change
+- [ ] Native Harbor task/agent/verifier interface
+- [ ] Runtime documentation or packaging
 - [ ] Infrastructure / Tooling Improvement
 
 ## Industry Relevance
@@ -10,8 +10,8 @@
 - Refs: #
 
 ## Testing & Validation
-- [ ] **Unit Tests**: `uv run pytest tests/unit` passed.
-- [ ] **Scenario Validation**: Verified that the agent can execute the trajectory.
+- [ ] **Unit Tests**: relevant domain/adapter/scientific checks from [the Harbor guide](../../docs/harbor-runtime.md#verify-the-runtime) passed.
+- [ ] **Runtime Validation**: verified the changed execution/data path without adding a task bank, dataset or trajectory dump.
 - [ ] **Data Integrity**: Checked that no PII or sensitive industrial data is included.
 
 ## Checklist

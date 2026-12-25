@@ -1,0 +1,3 @@
+# moviepy 2.2.1 (required by Stirrup) caps Pillow below 12; Pillow's security fixes start at 13.0.0.
+# Remove this once a moviepy release accepts Pillow 13.
+pillow==13.0.0

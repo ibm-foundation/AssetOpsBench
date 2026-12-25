@@ -4,9 +4,8 @@ Define a function named after a collection key and the loader applies it to each
 document (after generic parsing + dotted-header nesting, before the _id is computed).
 A transform takes a doc dict and returns a doc dict (or None to keep the same one).
 
-Most collections need nothing here — iot / vibration / alert / event load straight
-from collections.json. work_order is the one that needs CSV value typing (CSV cells
-arrive as strings) and the Maximo ``type`` discriminator the design doc validates.
+The ``workorder`` transform supplements the generic CSV parsing rules in
+collections.json with numeric conversions and the Maximo ``type`` field.
 """
 
 import json

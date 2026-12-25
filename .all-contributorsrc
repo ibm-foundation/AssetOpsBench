@@ -4,7 +4,7 @@
   "repoType": "github",
   "repoHost": "https://github.com",
   "files": [
-    "README.md"
+    "docs/research-and-community.md"
   ],
   "imageSize": 50,
   "commit": true,

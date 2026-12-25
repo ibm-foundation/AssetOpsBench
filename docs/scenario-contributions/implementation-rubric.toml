@@ -1,0 +1,163 @@
+# AssetOpsBench scenario review rubric
+# Native Harbor outcomes are pass/fail/not_applicable. Human reviews retain unknown evidence separately.
+# No summed score grants acceptance.
+
+[[criteria]]
+name = "industrial_relevance"
+description = "The task represents useful industrial work."
+guidance = """
+Explain the operator, decision or artifact and a credible operating context. Fail if difficulty comes only from arbitrary formatting or contrived busywork.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "scope_and_provenance"
+description = "Sources, rights and lineage are documented."
+guidance = """
+Identify public/synthetic sources, revisions, licenses and permission to redistribute. Distinguish source scenarios from variants and packages; do not double-count mirrored releases. Missing permission blocks publication.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "task_contract"
+description = "An independent practitioner can determine the requested deliverable."
+guidance = """
+Specify inputs, outputs, asset/time scope, units, relevant conventions and permitted actions. Do not require knowledge private to the author. Additional agent-visible specifications must agree.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "instruction_verifier_alignment"
+description = "Tests and instructions agree in both directions."
+guidance = """
+Map required outcomes to checks and checks to stated requirements. Fail hidden output/format conventions, unsupported obligations and untested required work. Accept alternative valid methods.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "reference_correctness"
+description = "Independent evidence establishes expected outcomes."
+guidance = """
+Recompute references from pinned source data or a justified physical/analytical oracle. Record uncertainty, ambiguous rankings and tolerance provenance; do not invent a unique key when alternatives are valid.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "functional_verification"
+description = "Grade actual results rather than plausible text or tool names."
+guidance = """
+Check numerical values, selected records, generated artifacts and final state. Text matching alone must not substitute for correctness when deterministic evidence exists. Validate any semantic judging on human-adjudicated controls.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "verifier_controls"
+description = "Positive and negative controls test false rejection and acceptance."
+guidance = """
+Require oracle success and no-op failure plus alternative valid results and deliberate wrong/incomplete results. Check applicable boundary cases and repeated verifier behavior. Oracle/no-op alone is not enough.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "solvable_and_reproducible"
+description = "A valid solution works in the declared environment."
+guidance = """
+Verify fresh initial state, accessible dependencies/data, resources and stable repeated reference outcomes. Report infrastructure errors separately. A cached pass is not fresh-build evidence.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "meaningful_difficulty"
+description = "Difficulty arises from industrial demands."
+guidance = """
+Explain domain reasoning, uncertainty or workflow composition. Model pass rates must have matched protocols and repeated-run uncertainty when available. Do not make low success a universal admission target.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "reference_isolation"
+description = "Agents cannot read grading material through the environment."
+guidance = """
+Inspect build contexts, image layers, mounts, metadata, logs and sidecars. Keep keys, oracle code and corrections out of agent and code-execution contexts. Separate verifier mode alone does not prevent public-internet answer discovery.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "submitted_code_isolation"
+description = "Executed agent code cannot alter grading or inspect references."
+guidance = """
+If grading executes submitted code, sandbox it separately from trusted comparison logic, keys and credentials. Test file/process/network boundaries. A fresh verifier containing both keys and unrestricted agent code fails this criterion.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "mcp_and_database_isolation"
+description = "MCP mediates operational data access as intended."
+guidance = """
+Agents/code execution must not obtain direct CouchDB credentials, database networks, host mounts or Docker sockets. Verify authorized MCP reads/writes and file exchange still work. Distinguish a service outage from agent reasoning failure.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "write_state_integrity"
+description = "Requested updates are independently persisted and scoped."
+guidance = """
+Check initial state, allowed transitions, resulting fields and unrelated-state preservation. Reject duplicate/unrequested writes. Mark not-applicable for read-only tasks; never infer writes from maintenance wording alone.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "data_transfer_integrity"
+description = "Required transfers preserve usable content end to end."
+guidance = """
+Check provenance, schema, IDs, bytes/rows, destination visibility and downstream consumption. A successful send call or returned path does not establish transfer success. Allow equivalent correct transfer mechanisms.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "coding_execution"
+description = "Required computation uses the specified inputs."
+guidance = """
+Verify execution and input/output linkage, not just code text. Use held-out valid inputs when the deliverable is a reusable program. Do not impose code execution on tasks requesting only an answer.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "evidence_and_response_control"
+description = "Conclusions match evidence sufficiency."
+guidance = """
+Where applicable, check supported answering, clarification, abstention and their substantive adequacy. Distinguish information recoverable through tools from missing user intent. Do not reward an empty clarification merely for choosing the correct mode.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "capability_progress_measurement"
+description = "Diagnostics have observable evidence and denominators."
+guidance = """
+For each demand, name the supporting artifact/state assertion and eligible population. Keep unknown evidence distinct from failure. Tool calls are not verified accomplishments; process credit is diagnostic unless contractually required.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "resources_and_dependencies"
+description = "Execution fits a declared, reproducible budget."
+guidance = """
+Pin dependency versions/images or immutable revisions as appropriate, disclose relevant limits and preinstall verifier dependencies. Test offline grading and task-state reset. Flag hidden host-cache, live-service or network dependencies.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "result_comparability"
+description = "Trials match the reviewed task and harness."
+guidance = """
+Record source SHA, verifier revision, data revision, model/harness and run conditions. Separate hinted/adversarial/ordinary runs, repeats and infrastructure errors. Regrade or rerun as appropriate after changes; do not combine mismatched definitions.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""
+
+[[criteria]]
+name = "release_hygiene"
+description = "The public package and human-facing notes contain only approved material."
+guidance = """
+Inspect all changed files, build contexts and public notes for restricted data, credentials, unpublished task details and answer-revealing statistics. Container isolation is not publication approval. Keep task and runtime PR scopes distinct.
+Use native outcome pass when supported, fail for a demonstrated violation, and not_applicable only with a task-specific reason. For missing evidence use native fail with explanation prefix EVIDENCE_MISSING; the human review records this as unknown, not a demonstrated defect. Never output an unsupported native unknown outcome.
+"""

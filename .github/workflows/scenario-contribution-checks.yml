@@ -1,0 +1,31 @@
+name: Scenario contribution checks
+on:
+  pull_request:
+    paths:
+      - 'scripts/scenario_review/**'
+      - 'runtime/requirements-host.txt'
+      - 'runtime/isolation/compose.yaml'
+      - 'docs/scenario-contributions/**'
+      - '.agents/skills/review-harbor-scenario/**'
+      - '.github/ISSUE_TEMPLATE/scenario-proposal.yml'
+      - '.github/workflows/scenario-*.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install pinned review dependencies
+        run: |
+          python3 -m venv .venv-scenario-review
+          .venv-scenario-review/bin/pip install -r runtime/requirements-host.txt PyYAML==6.0.2
+      - name: Synthetic regression controls and rubric structure
+        run: .venv-scenario-review/bin/python -m unittest discover -s scripts/scenario_review/tests -v

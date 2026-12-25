@@ -1,0 +1,7 @@
+FROM assetopsbench/runtime:tsfm
+COPY src/servers/ /srv/src/servers/
+COPY src/couchdb/*.py src/couchdb/collections.json src/couchdb/_design_workorders.json /srv/src/couchdb/
+COPY runtime/tsfm/check_server.py /srv/check_server.py
+ENV PYTHONPATH=/srv/src
+WORKDIR /srv
+CMD ["python", "-m", "servers.http", "--server", "tsfm"]

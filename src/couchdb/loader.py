@@ -277,7 +277,11 @@ def _bulk_insert(db, docs, batch_size=500):
 # Public entry point
 # --------------------------------------------------------------------------- #
 def load_collection(key, source, drop=True, base_dir=None) -> tuple:
-    """Load one collection's data into a database named after the key. Returns (db, n)."""
+    """Load parsed documents into the database named by the collection key.
+
+    An empty source leaves the database untouched, even with ``drop=True``.
+    The returned count is the number of documents prepared for insertion.
+    """
     cfg = collection_config(key)
     transform = _transform_for(key)
     docs = [

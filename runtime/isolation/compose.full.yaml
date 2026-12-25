@@ -1,0 +1,54 @@
+# Optional seven-server regression overlay. No benchmark tasks or seed files.
+x-domain: &domain
+  extends:
+    file: compose.yaml
+    service: wo-mcp
+  healthcheck:
+    test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost',8000),2).close()"]
+    interval: 2s
+    timeout: 3s
+    retries: 60
+services:
+  iot-mcp:
+    <<: *domain
+    command: ["python", "-m", "servers.http", "--server", "iot", "--host", "0.0.0.0", "--allowed-host", "iot-mcp:8000"]
+    environment:
+      COUCHDB_USERNAME: iot
+      COUCHDB_PASSWORD: ${AOB_IOT_DB_PASSWORD:?Supply an IoT database password}
+  utilities-mcp:
+    <<: *domain
+    command: ["python", "-m", "servers.http", "--server", "utilities", "--host", "0.0.0.0", "--allowed-host", "utilities-mcp:8000"]
+    environment:
+      COUCHDB_USERNAME: utilities
+      COUCHDB_PASSWORD: ${AOB_UTILITIES_DB_PASSWORD:?Supply a utilities database password}
+  fmsr-mcp:
+    <<: *domain
+    command: ["python", "-m", "servers.http", "--server", "fmsr", "--host", "0.0.0.0", "--allowed-host", "fmsr-mcp:8000"]
+    environment:
+      COUCHDB_USERNAME: fmsr
+      COUCHDB_PASSWORD: ${AOB_FMSR_DB_PASSWORD:?Supply an FMSR database password}
+  vibration-mcp:
+    <<: *domain
+    command: ["python", "-m", "servers.http", "--server", "vibration", "--host", "0.0.0.0", "--allowed-host", "vibration-mcp:8000"]
+    environment:
+      COUCHDB_USERNAME: vibration
+      COUCHDB_PASSWORD: ${AOB_VIBRATION_DB_PASSWORD:?Supply a vibration database password}
+  tsfm-mcp:
+    <<: *domain
+    image: ${AOB_SCIENTIFIC_IMAGE:-assetopsbench/server:tsfm}
+    command: ["python", "-m", "servers.http", "--server", "tsfm", "--host", "0.0.0.0", "--allowed-host", "tsfm-mcp:8000"]
+    environment:
+      COUCHDB_USERNAME: tsfm
+      COUCHDB_PASSWORD: ${AOB_TSFM_DB_PASSWORD:?Supply a TSFM database password}
+      TSFM_STORE: couch
+      TSFM_WORKDIR: /workspace-share/results
+      TSFM_DATA_ROOTS: /workspace-share
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+  customer-mcp:
+    <<: *domain
+    image: ${AOB_CUSTOMER_IMAGE:-assetopsbench/isolation-customer:check}
+    command: ["python", "/srv/customer_server.py"]
+    environment:
+      COUCHDB_USERNAME: customer
+      COUCHDB_PASSWORD: ${AOB_CUSTOMER_DB_PASSWORD:?Supply a customer database password}

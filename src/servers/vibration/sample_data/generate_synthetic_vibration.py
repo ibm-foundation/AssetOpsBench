@@ -29,7 +29,7 @@ motor_01.json — JSON array of CouchDB documents with fields:
 
 Usage
 -----
-    python generate_synthetic_vibration.py          # writes JSON to cwd
+    python generate_synthetic_vibration.py          # writes motor_01.json beside this script
     python generate_synthetic_vibration.py --check  # writes JSON + prints stats
 """
 

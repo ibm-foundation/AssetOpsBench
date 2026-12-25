@@ -4,15 +4,9 @@ AssetOpsBench builds on ideas from several prior benchmark and evaluation effort
 
 ## Evaluation and Benchmark Design
 
-AssetOpsBench's offline evaluation workflow is inspired by benchmark designs that separate task execution from scoring. In particular, the evaluation pipeline follows the pattern:
+Harbor runs each task and invokes its [independent verifier](harbor-runtime.md#task-verification). Rechecking an outcome can require the generated files or persisted database state in addition to the agent trajectory.
 
-```text
-agent run → saved trajectory/output → evaluator → report
-```
-
-This design allows saved agent trajectories to be re-scored with different scorers or judge models without re-running the agent.
-
-We acknowledge the following benchmark efforts:
+The following benchmarks informed this separation of execution and evaluation.
 
 * **SWE-bench: Can Language Models Resolve Real-World GitHub Issues?**
   Carlos E. Jimenez, John Yang, Alexander Wettig, Shunyu Yao, Kexin Pei, Ofir Press, and Karthik Narasimhan.
@@ -31,20 +25,4 @@ We acknowledge the following benchmark efforts:
 
 ## Static Structured-Answer Scoring
 
-The `static_json` scorer is inspired by the static scoring implementation in the DeepSynth benchmark, particularly the structured-answer parsing, normalization, flattening, exact/partial matching, and precision/recall/F1-style evaluation ideas from:
-
-* **DeepSynth Benchmark — `eval_static_score.py`**
-  https://github.com/agentdeepsynthesis/deepsynth-bench/blob/main/scripts/evaluation/eval_static_score.py
-
-The AssetOpsBench implementation adapts these ideas to the existing trajectory-based evaluation pipeline. Instead of evaluating a standalone model-output file, AssetOpsBench joins saved agent trajectories with scenario ground truth and invokes the scorer through:
-
-```bash
-uv run evaluate \
-  --trajectories traces/trajectories \
-  --scenarios /path/to/scenarios_data \
-  --scorer-default static_json
-```
-
-## Implementation Note
-
-The references above are acknowledged for conceptual and methodological inspiration. AssetOpsBench implements its own evaluation interfaces, scorer registry, trajectory loading, scenario loading, and report generation to support industrial asset operations and maintenance benchmarks.
+The [pre-Harbor evaluation pipeline](https://github.com/ibm-foundation/AssetOpsBench/blob/b63a5bc2bd426aedfb0b5e2fd8da6dd0327b2108/docs/evaluation.md) included a `static_json` scorer for saved trajectories. [DeepSynth’s static scorer](https://github.com/agentdeepsynthesis/deepsynth-bench/blob/main/scripts/evaluation/eval_static_score.py) inspired its structured-answer parsing, normalization, flattening, exact and partial matching, and precision, recall and F1 metrics.

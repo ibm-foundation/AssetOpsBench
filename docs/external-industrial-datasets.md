@@ -1,3 +1,5 @@
+> Public resource directory: linked releases and projects retain their own runtime and evaluation scope. For current AssetOpsBench execution, see the [Harbor guide](harbor-runtime.md). No external data or project code is bundled by this page.
+
 # External Industrial Dataset Guide
 
 This page helps contributors discover public industrial datasets that may be useful for scenario design and benchmark extensions.
@@ -43,18 +45,17 @@ benchmark scenarios already exist for each source.
 
 Public bearing datasets are a strong fit for the existing `vibration` domain.
 AssetOpsBench already includes a
-[vibration MCP server](mcp-servers.md#vibration--vibration-diagnostics) with
+[vibration MCP server](mcp-servers.md#vibration--8-tools) with
 FFT analysis, envelope analysis, bearing characteristic frequency calculation,
 ISO 10816 severity assessment, and full vibration diagnosis capabilities.
-Existing local utterances in `src/scenarios/local/vibration_utterance.json` can
-be used as a style reference for future scenario PRs.
+Use the [local vibration utterances](../src/scenarios/local/vibration_utterance.json) as examples of how to phrase a task.
 
 | Source | Asset class | Candidate AssetOpsBench domain | Candidate scenario shape | Notes |
 | --- | --- | --- | --- | --- |
 | [Case Western Reserve Bearing Data Center](https://engineering.case.edu/bearingdatacenter/welcome) | Bearings, rotating machinery, motors | `vibration` | Fault classification from FFT/envelope evidence; bearing-frequency reasoning; maintenance prioritization after suspected bearing fault | Verify dataset terms and citation requirements before deriving fixtures. |
 | [Paderborn University Bearing Dataset](https://groups.uni-paderborn.de/kat/BearingDataCenter/) | Rolling bearings under varying operating conditions | `vibration`, optional `tsfm` | Cross-load bearing diagnosis; robustness checks across machine/load conditions; time-series condition comparison | Useful follow-up source once the first bearing mapping is agreed. |
 
-Candidate vibration prompts for a future executable scenario PR:
+#### Example vibration prompts
 
 - Diagnose whether a motor vibration signal suggests an outer race bearing fault
   using envelope-spectrum evidence.
@@ -75,9 +76,9 @@ recommendations.
 
 | Source | Asset class | Candidate AssetOpsBench domain | Candidate scenario shape | Notes |
 | --- | --- | --- | --- | --- |
-| [SWaT (Secure Water Treatment)](https://www.kaggle.com/datasets/vishala28/swat-dataset-secure-water-treatment-system) | Water-treatment process, sensors, actuators | `iot`, `tsfm`, multi-step | Retrieve process telemetry for a time window; identify abnormal process state; forecast threshold breach; explain affected treatment stage | Verify source terms before use. Do not commit raw Kaggle data unless redistribution is explicitly allowed. |
+| [SWaT (Secure Water Treatment)](https://www.kaggle.com/datasets/vishala28/swat-dataset-secure-water-treatment-system) | Water-treatment process, sensors, actuators | `iot`, `tsfm`, multi-step | Retrieve process telemetry for a time window; identify abnormal process state; forecast threshold breach; explain affected treatment stage | Verify source terms before use. Keep raw Kaggle data out of runtime PRs. |
 
-Candidate SWaT prompts for a future executable scenario PR:
+#### Example SWaT prompts
 
 - Retrieve sensor readings for a water-treatment stage over a specific time
   window and summarize abnormal behavior.
@@ -90,39 +91,28 @@ Candidate SWaT prompts for a future executable scenario PR:
 
 ## From mapping to executable scenarios
 
-Before turning either mapping into benchmark scenarios, a follow-up PR should
-make the source-to-scenario contract explicit:
+Document how the source data becomes a Harbor task.
 
 1. Confirm license, citation, and redistribution constraints.
-2. Keep raw data outside the repository unless redistribution is allowed.
+2. Supply raw data separately from runtime changes.
 3. Define stable `asset_id` and `site_name` values.
 4. Normalize timestamps to a documented ISO 8601 convention.
 5. Map raw sensor or actuator columns to scenario-facing names.
 6. Document the transform script input/output contract and provenance metadata.
-7. Add candidate utterances following `docs/guideline/utterance_design_guideline.md`.
-8. Define expected behavior and ground-truth criteria following `docs/guideline/ground_truth_design_guideline.md`.
-9. Validate scenario files against the evaluation expectations in `docs/evaluation.md`.
+7. Draft prompts using the [utterance design guide](guideline/utterance_design_guideline.md).
+8. Define [ground-truth criteria](guideline/ground_truth_design_guideline.md) for the requested outcome.
+9. Test the [task verifier](harbor-runtime.md#task-verification) with a reference solution and a no-op.
 
 ## Suggested ingestion workflow
 
-1. Keep raw source data outside committed benchmark artifacts unless license allows redistribution.
+1. Include data in the separately distributed task package only when its license allows redistribution.
 2. Build a deterministic transform script with clear input/output contracts.
-3. Store transformed fixtures under domain-specific folders with a compact README.
+3. Document transformed fixtures in the task package.
 4. Add unit checks for schema and timestamp consistency before creating scenarios.
-5. Open a PR with:
-   - data provenance note,
-   - sample scenario IDs,
-   - before/after validation evidence.
+5. Include provenance, sample scenario IDs and validation results in the [scenario proposal](../README.md#call-for-scenario-contribution). Follow the [contribution guide](../CONTRIBUTING.md) for runtime changes.
 
 ## Privacy and safety guardrails
 
 - Remove direct identifiers, facility names, and any customer-linked metadata.
 - Never include production secrets, API keys, or internal endpoint information.
 - If uncertainty exists, treat the dataset as restricted until maintainers confirm usage policy.
-
-## Related contribution entry points
-
-- Main scenario contribution section: `README.md` -> "Call for Scenario Contribution"
-- Scenario design guidelines:
-  - `docs/guideline/utterance_design_guideline.md`
-  - `docs/guideline/ground_truth_design_guideline.md`

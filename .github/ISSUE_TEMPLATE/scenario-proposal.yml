@@ -1,0 +1,62 @@
+name: Industrial scenario proposal
+description: Propose a public, independently verifiable industrial workflow before building a Harbor package.
+title: "[scenario] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "Submit the proposal only. Do not attach answer keys, credentials, restricted data or unpublished task banks. Approval establishes scope; it is not acceptance into a release."
+  - type: textarea
+    id: objective
+    attributes:
+      label: Industrial objective and relevance
+      description: Who performs this work, what decision or artifact matters, and why?
+    validations:
+      required: true
+  - type: input
+    id: taxonomy
+    attributes:
+      label: Task family and asset classes
+      description: Propose one primary family and any relevant asset classes; describe overlapping capability demands separately.
+    validations:
+      required: true
+  - type: textarea
+    id: inputs
+    attributes:
+      label: Inputs, provenance and release permission
+      description: Public source URLs/revisions or synthetic generation method; licenses, redistribution permission and author affiliation/conflicts.
+    validations:
+      required: true
+  - type: textarea
+    id: contract
+    attributes:
+      label: Deliverables and strict success criteria
+      description: Required outputs, allowed alternatives, units/tolerances, permitted writes and circumstances requiring clarification or abstention.
+    validations:
+      required: true
+  - type: textarea
+    id: verifier
+    attributes:
+      label: Independent reference and verifier
+      description: How will correctness be established? Include valid alternatives and negative controls; describe the method without publishing answers.
+    validations:
+      required: true
+  - type: textarea
+    id: execution
+    attributes:
+      label: Runtime and capability evidence
+      description: MCP/services, code execution, file transfer, writes, resources and observable artifacts that support each capability claim.
+    validations:
+      required: true
+  - type: textarea
+    id: failures
+    attributes:
+      label: Meaningful failure modes and contribution scope
+      description: Expected failures, relation to existing scenarios, implementation owner and maintenance plan. Explain genuine difficulty rather than targeting a desired low pass rate.
+    validations:
+      required: true
+  - type: textarea
+    id: implementation
+    attributes:
+      label: Public implementation, when available
+      description: After scope approval, link the implementation PR/repository, full source commit SHA and task path. Do not link or attach restricted task banks.
