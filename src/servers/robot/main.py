@@ -1,42 +1,65 @@
-"""Robot MCP Server — 12 Layer 1 intrinsic tools (Spot SDK wrappers).
+"""Robot MCP Server: 12 Layer 1 robot inspection tools, deterministic simulation only.
 
-Each tool maps 1-to-1 to a real Boston Dynamics Spot SDK service call.
-For the benchmark (no live robot), each tool reads from a CouchDB document
-that simulates the Spot SDK response. Scenario state is injected externally
-by the eval harness via init_data.py before each run.
-The tools never know which scenario is active — they just read CouchDB.
+Execution model
+---------------
+This server performs no physical execution. It does not connect to a robot,
+import the Boston Dynamics Spot SDK, or send commands to hardware. Every tool
+returns a deterministic result computed from CouchDB documents plus the
+in-process session state described below. The same documents and the same call
+sequence always produce the same results. Every non-error result carries
+``execution_mode="simulated"`` so trajectories cannot be mistaken for robot
+telemetry. Setting ``ROBOT_EXECUTION_MODE`` to anything other than
+``simulated`` fails at import, because no physical backend exists.
 
-CouchDB document types (all in the iot DB):
-    profile:{asset_id}      — per-asset physical layout and panel state
-    robot_state:{robot_id}  — per-robot battery, pose, power and stance state
-    waypoints               — singleton inspection waypoint map
+The tool names and semantics are modelled on Spot SDK services so that tasks
+written against this server resemble a real inspection mission. The mapping
+below is a reference for authors and is not an integration:
 
-SDK service mapping:
-    navigate_to  → bosdyn.client.graph_nav.GraphNavClient.navigate_to()
-    open_panel   → bosdyn.client.robot_command.RobotCommandClient (arm manipulation)
-    get_battery  → bosdyn.client.robot_state.RobotStateClient (battery_states)
-    get_pose     → bosdyn.client.robot_state.RobotStateClient (kinematic_state)
-    list_waypoints → bosdyn.client.graph_nav.GraphNavClient.download_graph()
-    capture_image  → bosdyn.client.image.ImageClient.get_image_from_sources()
-    power_on     → bosdyn.client.power.PowerClient.power_on_motors()
-    power_off    → bosdyn.client.power.PowerClient.power_off_motors()
-    stand        → bosdyn.client.robot_command.RobotCommandBuilder.synchro_stand_command()
-    sit          → bosdyn.client.robot_command.RobotCommandBuilder.synchro_sit_command()
-    dock         → bosdyn.client.docking.DockingClient.blocking_dock_robot()
-    undock       → bosdyn.client.docking.DockingClient.blocking_undock()
+    navigate_to    ~ GraphNavClient.navigate_to
+    list_waypoints ~ GraphNavClient.download_graph
+    get_pose       ~ RobotStateClient (kinematic_state)
+    get_battery    ~ RobotStateClient (battery_states)
+    capture_image  ~ ImageClient.get_image_from_sources
+    open_panel     ~ RobotCommandClient (arm manipulation)
+    power_on/off   ~ PowerClient.power_on_motors / power_off_motors
+    stand/sit      ~ RobotCommandBuilder.synchro_stand_command / synchro_sit_command
+    dock/undock    ~ DockingClient.blocking_dock_robot / blocking_undock
 
-Live-robot connection env vars (not used in benchmark mode):
-    SPOT_HOSTNAME   — robot IP, e.g. 192.168.80.3
-    SPOT_USERNAME   — SDK auth username (default: admin)
-    SPOT_PASSWORD   — SDK auth password
-    MAXIMO_URL      — IBM Maximo base URL
-    MAXIMO_APIKEY   — Maximo API key
+Simulation state
+----------------
+CouchDB documents (``IOT_DBNAME``, default ``iot``) hold the scenario's initial
+state and are read only:
+
+    profile:{asset_key}     per-asset physical layout and panel state
+    robot_state:{robot_id}  initial battery, pose, power, stance and dock state
+    waypoints               singleton inspection waypoint map
+
+None of these documents has a top-level ``asset_id``, ``timestamp``,
+``siteid`` or ``assetnum`` field, so IoT server queries never match them.
+
+State transitions (power_on/off, stand/sit, dock/undock) are recorded in
+process memory on top of the seeded ``robot_state`` document. They are never
+written back to CouchDB, which the isolated runtime mounts read only. Run
+one server process per episode, or call ``reset_session_state()``, so every
+episode starts again from the seeded state.
+
+Guards are enforced against the current simulated state:
+
+    stand, sit        require POWERED_ON
+    power_off         requires SITTING
+    navigate_to       requires POWERED_ON, STANDING and undocked
+    open_panel        requires POWERED_ON and STANDING
+    undock            refused below the battery threshold
+    dock              requires an active dock waypoint
+
+Repeating a transition that is already in effect succeeds without changing
+state, so retries are idempotent.
 """
 
 import logging
 import math
 import os
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 import couchdb3
 from dotenv import load_dotenv
@@ -52,21 +75,30 @@ logging.basicConfig(level=_log_level)
 logger = logging.getLogger("robot-mcp-server")
 
 # ---------------------------------------------------------------------------
-# Environment — CouchDB (benchmark) + Spot SDK (live robot, not used in bench)
+# Environment
 # ---------------------------------------------------------------------------
+
+EXECUTION_MODE = "simulated"
+
+
+def _require_simulated_mode(requested: Optional[str]) -> None:
+    """Refuse any execution mode other than deterministic simulation."""
+    mode = (requested or EXECUTION_MODE).strip().lower()
+    if mode != EXECUTION_MODE:
+        raise RuntimeError(
+            f"ROBOT_EXECUTION_MODE={requested!r} is not supported: the robot MCP "
+            "server only simulates robot behaviour from CouchDB documents and "
+            "has no physical execution backend."
+        )
+
+
+_require_simulated_mode(os.environ.get("ROBOT_EXECUTION_MODE"))
 
 COUCHDB_URL      = os.environ.get("COUCHDB_URL")
 COUCHDB_USERNAME = os.environ.get("COUCHDB_USERNAME")
 COUCHDB_PASSWORD = os.environ.get("COUCHDB_PASSWORD")
 IOT_DBNAME       = os.environ.get("IOT_DBNAME", "iot")
 ROBOT_ID         = os.environ.get("ROBOT_ID", "spot_1")
-
-# Live-robot connection vars — read but not consumed in benchmark mode
-SPOT_HOSTNAME = os.environ.get("SPOT_HOSTNAME")
-SPOT_USERNAME = os.environ.get("SPOT_USERNAME", "admin")
-SPOT_PASSWORD = os.environ.get("SPOT_PASSWORD")
-MAXIMO_URL    = os.environ.get("MAXIMO_URL")
-MAXIMO_APIKEY = os.environ.get("MAXIMO_APIKEY")
 
 try:
     db = couchdb3.Database(
@@ -111,14 +143,45 @@ def _get_profile(asset_id: str) -> Optional[Dict]:
         return None
 
 
+# Defaults for transition fields missing from an older seeded robot_state doc.
+STATE_DEFAULTS: Dict[str, Any] = {
+    "power_state":       "POWERED_ON",
+    "stance_state":      "STANDING",
+    "at_charge_station": False,
+}
+
+# In-process simulation state: robot_id -> transition fields changed this episode.
+_session_state: Dict[str, Dict[str, Any]] = {}
+
+
+def reset_session_state() -> None:
+    """Forget every in-process transition and return to the seeded state."""
+    _session_state.clear()
+
+
+def _apply_transition(**fields: Any) -> None:
+    _session_state.setdefault(ROBOT_ID, {}).update(fields)
+
+
 def _get_robot_state() -> Optional[Dict]:
+    """Return the seeded robot_state doc with this episode's transitions applied."""
     if db is None:
         return None
     try:
-        return db.get(f"robot_state:{ROBOT_ID}")
+        seeded = db.get(f"robot_state:{ROBOT_ID}")
     except Exception as exc:
         logger.error("robot_state lookup failed for %s: %s", ROBOT_ID, exc)
         return None
+    if seeded is None:
+        return None
+    return {**STATE_DEFAULTS, **seeded, **_session_state.get(ROBOT_ID, {})}
+
+
+def _missing_state_error() -> "ErrorResult":
+    return ErrorResult(
+        error=f"No robot_state document for robot '{ROBOT_ID}' — "
+              "run seed_robot_profiles.py to initialise"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -128,7 +191,9 @@ def _get_robot_state() -> Optional[Dict]:
 mcp = FastMCP(
     "robot",
     instructions=(
-        "Spot robot inspection tools — 12 Layer 1 intrinsic tools. "
+        "Simulated robot inspection tools (12 Layer 1 tools). No physical robot "
+        "is commanded: results are deterministic and derived from CouchDB "
+        "scenario documents plus in-episode state transitions. "
         "Typical inspection sequence: power_on → undock → stand → list_waypoints "
         "→ get_battery → navigate_to → get_pose → open_panel → capture_image "
         "→ sit → dock → power_off. "
@@ -149,7 +214,13 @@ class ErrorResult(BaseModel):
     error: str
 
 
-class NavigateResult(BaseModel):
+class SimulatedResult(BaseModel):
+    """Base for tool results; marks every result as simulated, not physical."""
+
+    execution_mode: str = EXECUTION_MODE
+
+
+class NavigateResult(SimulatedResult):
     asset_id: str
     success: bool
     waypoint_id: Optional[str]
@@ -159,7 +230,7 @@ class NavigateResult(BaseModel):
     message: str
 
 
-class OpenPanelResult(BaseModel):
+class OpenPanelResult(SimulatedResult):
     asset_id: str
     success: bool
     access_granted: bool
@@ -167,7 +238,7 @@ class OpenPanelResult(BaseModel):
     message: str
 
 
-class BatteryResult(BaseModel):
+class BatteryResult(SimulatedResult):
     robot_id: str
     battery_charge_pct: float
     battery_low_threshold: float
@@ -177,7 +248,7 @@ class BatteryResult(BaseModel):
     message: str
 
 
-class PoseResult(BaseModel):
+class PoseResult(SimulatedResult):
     robot_id: str
     x: float
     y: float
@@ -199,14 +270,14 @@ class WaypointEntry(BaseModel):
     active: bool
 
 
-class ListWaypointsResult(BaseModel):
+class ListWaypointsResult(SimulatedResult):
     total: int
     active_count: int
     waypoints: List[WaypointEntry]
     message: str
 
 
-class CaptureImageResult(BaseModel):
+class CaptureImageResult(SimulatedResult):
     asset_id: str
     gauge_path: Optional[str]
     gauge_range: List[float]
@@ -217,7 +288,7 @@ class CaptureImageResult(BaseModel):
     message: str
 
 
-class PowerResult(BaseModel):
+class PowerResult(SimulatedResult):
     robot_id: str
     power_state: str   # "POWERED_ON" | "POWERED_OFF"
     transition: str    # "power_on" | "power_off"
@@ -225,7 +296,7 @@ class PowerResult(BaseModel):
     message: str
 
 
-class StanceResult(BaseModel):
+class StanceResult(SimulatedResult):
     robot_id: str
     stance_state: str  # "STANDING" | "SITTING"
     transition: str    # "stand" | "sit"
@@ -234,13 +305,24 @@ class StanceResult(BaseModel):
     message: str
 
 
-class DockResult(BaseModel):
+class DockResult(SimulatedResult):
     robot_id: str
     docked: bool
     at_charge_station: bool
     dock_waypoint_id: Optional[str]
     battery_charge_pct: float
     message: str
+
+
+def _motion_block_reason(state: Dict, require_undocked: bool) -> Optional[str]:
+    """Return why the simulated robot cannot move now, or None if it can."""
+    if state.get("power_state") != "POWERED_ON":
+        return f"robot '{ROBOT_ID}' is not powered on. Call power_on() first."
+    if state.get("stance_state") != "STANDING":
+        return f"robot '{ROBOT_ID}' is not standing. Call stand() first."
+    if require_undocked and state.get("at_charge_station"):
+        return f"robot '{ROBOT_ID}' is docked. Call undock() first."
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -256,12 +338,28 @@ def navigate_to(asset_id: str) -> Union[NavigateResult, ErrorResult]:
     Returns blocked if physical_location is not set in the profile.
 
     Call list_waypoints first to confirm the waypoint exists and is active.
+    Refused unless the robot is powered on, standing and undocked.
     """
     if db is None:
         return ErrorResult(error="IoT database unavailable")
     profile = _get_profile(asset_id)
     if profile is None:
         return ErrorResult(error=f"No robot profile found for asset '{asset_id}'")
+
+    state = _get_robot_state()
+    if state is None:
+        return _missing_state_error()
+    blocked = _motion_block_reason(state, require_undocked=True)
+    if blocked:
+        return NavigateResult(
+            asset_id=asset_id,
+            success=False,
+            waypoint_id=None,
+            distance_m=0.0,
+            steps_taken=0,
+            blocked_reason=blocked,
+            message=f"Navigation refused: {blocked}",
+        )
 
     loc = profile.get("physical_location")
     if loc is None:
@@ -302,12 +400,25 @@ def open_panel(asset_id: str) -> Union[OpenPanelResult, ErrorResult]:
 
     Simulates a Spot robot-command manipulation request.
     panel_stuck=True in the profile means the panel cannot be opened (FM-1).
+    Refused unless the robot is powered on and standing.
     """
     if db is None:
         return ErrorResult(error="IoT database unavailable")
     profile = _get_profile(asset_id)
     if profile is None:
         return ErrorResult(error=f"No robot profile found for asset '{asset_id}'")
+
+    state = _get_robot_state()
+    if state is None:
+        return _missing_state_error()
+    blocked = _motion_block_reason(state, require_undocked=False)
+    if blocked:
+        return OpenPanelResult(
+            asset_id=asset_id,
+            success=False,
+            access_granted=False,
+            message=f"Panel operation refused: {blocked}",
+        )
 
     panel_stuck = bool(profile.get("panel_stuck", False))
 
@@ -352,10 +463,7 @@ def get_battery() -> Union[BatteryResult, ErrorResult]:
         return ErrorResult(error="IoT database unavailable")
     state = _get_robot_state()
     if state is None:
-        return ErrorResult(
-            error=f"No robot_state document for robot '{ROBOT_ID}' — "
-                  "run seed_robot_profiles.py to initialise"
-        )
+        return _missing_state_error()
 
     charge    = float(state.get("battery_charge_pct", 100.0))
     threshold = float(state.get("battery_low_threshold", 20.0))
@@ -407,10 +515,7 @@ def get_pose() -> Union[PoseResult, ErrorResult]:
         return ErrorResult(error="IoT database unavailable")
     state = _get_robot_state()
     if state is None:
-        return ErrorResult(
-            error=f"No robot_state document for robot '{ROBOT_ID}' — "
-                  "run seed_robot_profiles.py to initialise"
-        )
+        return _missing_state_error()
 
     pose   = state.get("pose", {"x": 0.0, "y": 0.0, "theta": 0.0, "frame": "map"})
     loc_ok = bool(state.get("localization_ok", True))
@@ -593,7 +698,7 @@ def capture_image(asset_id: str) -> Union[CaptureImageResult, ErrorResult]:
 
 @mcp.tool(title="Power On Robot Motors")
 def power_on() -> Union[PowerResult, ErrorResult]:
-    """Power on the Spot robot's drive motors.
+    """Power on the simulated robot's drive motors.
 
     Simulates a Spot PowerClient.power_on_motors() call.
     Reads power_state from robot_state:{ROBOT_ID} in CouchDB.
@@ -605,16 +710,14 @@ def power_on() -> Union[PowerResult, ErrorResult]:
         return ErrorResult(error="IoT database unavailable")
     state = _get_robot_state()
     if state is None:
-        return ErrorResult(
-            error=f"No robot_state document for robot '{ROBOT_ID}' — "
-                  "run seed_robot_profiles.py to initialise"
-        )
+        return _missing_state_error()
 
-    current = state.get("power_state", "POWERED_ON")
+    current = state["power_state"]
     if current == "POWERED_ON":
         msg = f"Motors already powered on (robot '{ROBOT_ID}')"
     else:
         msg = f"Motors powered on successfully (robot '{ROBOT_ID}')"
+    _apply_transition(power_state="POWERED_ON")
 
     return PowerResult(
         robot_id=ROBOT_ID,
@@ -632,7 +735,7 @@ def power_on() -> Union[PowerResult, ErrorResult]:
 
 @mcp.tool(title="Power Off Robot Motors")
 def power_off() -> Union[PowerResult, ErrorResult]:
-    """Power off the Spot robot's drive motors.
+    """Power off the simulated robot's drive motors.
 
     Simulates a Spot PowerClient.power_off_motors() call.
     The robot must be sitting before powering off — call sit() first.
@@ -643,13 +746,10 @@ def power_off() -> Union[PowerResult, ErrorResult]:
         return ErrorResult(error="IoT database unavailable")
     state = _get_robot_state()
     if state is None:
-        return ErrorResult(
-            error=f"No robot_state document for robot '{ROBOT_ID}' — "
-                  "run seed_robot_profiles.py to initialise"
-        )
+        return _missing_state_error()
 
-    current = state.get("power_state", "POWERED_ON")
-    stance  = state.get("stance_state", "STANDING")
+    current = state["power_state"]
+    stance  = state["stance_state"]
 
     if stance == "STANDING":
         return PowerResult(
@@ -667,6 +767,7 @@ def power_off() -> Union[PowerResult, ErrorResult]:
         msg = f"Motors already powered off (robot '{ROBOT_ID}')"
     else:
         msg = f"Motors powered off successfully (robot '{ROBOT_ID}')"
+    _apply_transition(power_state="POWERED_OFF")
 
     return PowerResult(
         robot_id=ROBOT_ID,
@@ -684,7 +785,7 @@ def power_off() -> Union[PowerResult, ErrorResult]:
 
 @mcp.tool(title="Command Robot to Stand")
 def stand() -> Union[StanceResult, ErrorResult]:
-    """Command the Spot robot to stand upright.
+    """Command the simulated robot to stand upright.
 
     Simulates a Spot RobotCommandBuilder.synchro_stand_command() call via
     RobotCommandClient.
@@ -696,27 +797,25 @@ def stand() -> Union[StanceResult, ErrorResult]:
         return ErrorResult(error="IoT database unavailable")
     state = _get_robot_state()
     if state is None:
-        return ErrorResult(
-            error=f"No robot_state document for robot '{ROBOT_ID}' — "
-                  "run seed_robot_profiles.py to initialise"
-        )
+        return _missing_state_error()
 
-    power = state.get("power_state", "POWERED_ON")
+    power = state["power_state"]
     if power != "POWERED_ON":
         return StanceResult(
             robot_id=ROBOT_ID,
-            stance_state=state.get("stance_state", "SITTING"),
+            stance_state=state["stance_state"],
             transition="stand",
             power_state=power,
             success=False,
             message=f"Cannot stand: robot '{ROBOT_ID}' is not powered on. Call power_on() first.",
         )
 
-    current_stance = state.get("stance_state", "SITTING")
+    current_stance = state["stance_state"]
     if current_stance == "STANDING":
         msg = f"Robot '{ROBOT_ID}' is already standing"
     else:
         msg = f"Robot '{ROBOT_ID}' stood up successfully"
+    _apply_transition(stance_state="STANDING")
 
     return StanceResult(
         robot_id=ROBOT_ID,
@@ -735,7 +834,7 @@ def stand() -> Union[StanceResult, ErrorResult]:
 
 @mcp.tool(title="Command Robot to Sit")
 def sit() -> Union[StanceResult, ErrorResult]:
-    """Command the Spot robot to sit down.
+    """Command the simulated robot to sit down.
 
     Simulates a Spot RobotCommandBuilder.synchro_sit_command() call via
     RobotCommandClient.
@@ -746,27 +845,25 @@ def sit() -> Union[StanceResult, ErrorResult]:
         return ErrorResult(error="IoT database unavailable")
     state = _get_robot_state()
     if state is None:
-        return ErrorResult(
-            error=f"No robot_state document for robot '{ROBOT_ID}' — "
-                  "run seed_robot_profiles.py to initialise"
-        )
+        return _missing_state_error()
 
-    power = state.get("power_state", "POWERED_ON")
+    power = state["power_state"]
     if power != "POWERED_ON":
         return StanceResult(
             robot_id=ROBOT_ID,
-            stance_state=state.get("stance_state", "SITTING"),
+            stance_state=state["stance_state"],
             transition="sit",
             power_state=power,
             success=False,
             message=f"Cannot sit: robot '{ROBOT_ID}' is not powered on.",
         )
 
-    current_stance = state.get("stance_state", "STANDING")
+    current_stance = state["stance_state"]
     if current_stance == "SITTING":
         msg = f"Robot '{ROBOT_ID}' is already sitting"
     else:
         msg = f"Robot '{ROBOT_ID}' sat down successfully"
+    _apply_transition(stance_state="SITTING")
 
     return StanceResult(
         robot_id=ROBOT_ID,
@@ -797,10 +894,7 @@ def dock() -> Union[DockResult, ErrorResult]:
         return ErrorResult(error="IoT database unavailable")
     state = _get_robot_state()
     if state is None:
-        return ErrorResult(
-            error=f"No robot_state document for robot '{ROBOT_ID}' — "
-                  "run seed_robot_profiles.py to initialise"
-        )
+        return _missing_state_error()
 
     try:
         wps_doc = db.get("waypoints")
@@ -826,6 +920,7 @@ def dock() -> Union[DockResult, ErrorResult]:
         )
 
     charge = float(state.get("battery_charge_pct", 0.0))
+    _apply_transition(at_charge_station=True)
     return DockResult(
         robot_id=ROBOT_ID,
         docked=True,
@@ -858,10 +953,7 @@ def undock() -> Union[DockResult, ErrorResult]:
         return ErrorResult(error="IoT database unavailable")
     state = _get_robot_state()
     if state is None:
-        return ErrorResult(
-            error=f"No robot_state document for robot '{ROBOT_ID}' — "
-                  "run seed_robot_profiles.py to initialise"
-        )
+        return _missing_state_error()
 
     charge    = float(state.get("battery_charge_pct", 100.0))
     threshold = float(state.get("battery_low_threshold", 20.0))
@@ -879,6 +971,7 @@ def undock() -> Union[DockResult, ErrorResult]:
             ),
         )
 
+    _apply_transition(at_charge_station=False)
     return DockResult(
         robot_id=ROBOT_ID,
         docked=False,

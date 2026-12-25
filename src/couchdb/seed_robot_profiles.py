@@ -2,12 +2,41 @@
 
 Creates three document types per robot deployment:
 
-  profile:{asset_id}      — per-asset physical layout and panel state (5 fields)
-  robot_state:{robot_id}  — per-robot battery and pose state
+  profile:{asset_key}     — per-asset physical layout and panel state (5 fields)
+  robot_state:{robot_id}  — initial battery, pose, power, stance and dock state
   waypoints               — singleton inspection waypoint map
 
-All documents deliberately omit the ``asset_id`` field so existing IoT server
-queries (``{"asset_id": {"$exists": true}}``) are completely unaffected.
+These documents are the initial state of a deterministic simulation; nothing
+here commands a physical robot. The robot MCP server reads them and keeps
+in-episode transitions in memory, so the server never writes them.
+
+No document has a top-level ``asset_id``, ``timestamp``, ``siteid`` or
+``assetnum`` field. IoT server telemetry queries select on a top-level
+``asset_id`` and asset-registry queries use a separate database, so these
+documents are invisible to them. (Waypoint entries nest an ``asset_id`` inside
+the ``waypoints`` list; Mango selectors on the top-level field do not match it.)
+
+Fields:
+
+  profile:{asset_key}     physical_location {x, y, z, room_id} or null,
+                          gauge_path (str or null), gauge_range [low, high],
+                          gauge_description (str), panel_stuck (bool)
+  robot_state:{robot_id}  battery_charge_pct, battery_low_threshold,
+                          battery_estimated_runtime_s, at_charge_station,
+                          pose {x, y, theta, frame}, localization_ok,
+                          pose_drift_m, fault_state, power_state
+                          (POWERED_ON/POWERED_OFF), stance_state
+                          (STANDING/SITTING)
+  waypoints               waypoints: [{waypoint_id, waypoint_name, asset_id,
+                          location_description, x, y, active}]
+
+Indexes: idx_robot_state_by_robot (doc_type, robot_id) and
+idx_waypoints_singleton (doc_type).
+
+Seeding is idempotent: a missing document is created, a document missing a
+required field is patched with only that field, and a complete document is
+skipped, so scenario-specific values are never overwritten. Use ``--reset``
+to restore nominal state explicitly.
 
 Scenario-specific state (e.g. low battery, localisation failure) is loaded by the
 eval harness via init_data.py + the shared robot JSON files in
@@ -33,7 +62,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 COUCHDB_URL      = os.environ.get("COUCHDB_URL")
-COUCHDB_DBNAME   = os.environ.get("IOT_DBNAME")
+COUCHDB_DBNAME   = os.environ.get("IOT_DBNAME", "iot")
 COUCHDB_USERNAME = os.environ.get("COUCHDB_USERNAME")
 COUCHDB_PASSWORD = os.environ.get("COUCHDB_PASSWORD")
 ROBOT_ID         = os.environ.get("ROBOT_ID", "spot_1")
@@ -103,12 +132,15 @@ def _nominal_robot_state() -> dict:
         "localization_ok":             True,
         "pose_drift_m":                0.0,
         "fault_state":                 None,
+        "power_state":                 "POWERED_ON",
+        "stance_state":                "STANDING",
         "last_updated":                datetime.now(timezone.utc).isoformat(),
     }
 
 ROBOT_STATE_FIELDS = [
     "battery_charge_pct", "battery_low_threshold", "battery_estimated_runtime_s",
     "at_charge_station", "pose", "localization_ok", "pose_drift_m", "fault_state",
+    "power_state", "stance_state",
 ]
 
 # ---------------------------------------------------------------------------
@@ -174,7 +206,7 @@ ALL_INDEXES = [
 
 def _connect() -> couchdb3.Database:
     if not COUCHDB_URL or not COUCHDB_DBNAME:
-        sys.exit("ERROR: COUCHDB_URL and IOT_DBNAME must be set.")
+        sys.exit("ERROR: COUCHDB_URL must be set.")
     return couchdb3.Database(
         COUCHDB_DBNAME,
         url=COUCHDB_URL,

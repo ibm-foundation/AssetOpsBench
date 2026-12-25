@@ -112,6 +112,15 @@ def _make_mock_db(
     return mock
 
 
+@pytest.fixture(autouse=True)
+def _fresh_session_state():
+    """Start every test from the seeded state, as a fresh episode would."""
+    from servers.robot.main import reset_session_state
+    reset_session_state()
+    yield
+    reset_session_state()
+
+
 @pytest.fixture
 def mock_db():
     """Nominal CouchDB mock — motor_01 profile, nominal robot state, all waypoints active."""

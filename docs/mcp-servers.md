@@ -1,6 +1,6 @@
 # MCP server reference
 
-With work-order writes enabled, the six servers expose **79 tools** in total. An argument ending in `?` is optional. Use MCP `tools/list` for complete schemas, defaults and descriptions.
+With work-order writes enabled, the seven servers expose **91 tools** in total. An argument ending in `?` is optional. Use MCP `tools/list` for complete schemas, defaults and descriptions.
 
 Harbor owns service lifecycle and MCP declarations. Use the [runtime guide](harbor-runtime.md) for installation, images and task composition, [file exchange](harbor-runtime.md#share-files) for shared storage, and [task verification](harbor-runtime.md#task-verification) for correctness checks. There is no central MCPHub/ToolUniverse registry.
 
@@ -22,6 +22,7 @@ This serves streamable HTTP at `http://127.0.0.1:8000/mcp`. The launcher has no 
 | WO | Work orders and failure-code references | `WO_DBNAME`, `FAILURE_CODE_DBNAME` |
 | TSFM | Model and feature catalogs, runs, results, plans and shared files | `MODEL_CATALOG_DBNAME`, `FEATURE_CATALOG_DBNAME`, `TSFM_WORKDIR`, `TSFM_DATA_ROOTS` |
 | Vibration | Vibration records and in-process analysis handles | `VIBRATION_DBNAME` |
+| Robot | Seeded robot profiles, robot state and waypoints (read only); in-process transition state | `IOT_DBNAME`, `ROBOT_ID` |
 
 Database-backed tools use `COUCHDB_URL`, `COUCHDB_USERNAME` and `COUCHDB_PASSWORD`. Supply task-scoped credentials and disposable state; startup does not seed data automatically. Missing data is not proof of an empty dataset. Scientific tools require the scientific dependencies or server image. The runtime images exclude the sample data and catalogs in the source checkout.
 
