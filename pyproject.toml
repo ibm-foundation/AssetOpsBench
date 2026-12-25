@@ -35,6 +35,7 @@ fmsr-mcp-server = "servers.fmsr.main:main"
 tsfm-mcp-server = "servers.tsfm.main:main"
 wo-mcp-server = "servers.wo.main:main"
 vibration-mcp-server = "servers.vibration.main:main"
+robot-mcp-server = "servers.robot.main:main"
 
 [dependency-groups]
 dev = ["pytest==9.0.3", "pytest-anyio==0.0.0"]

@@ -22,7 +22,7 @@ jobs:
           python3 -m pip install uv==0.10.3
           uv sync --locked --python 3.12
       - name: Domain regressions
-        run: uv run pytest src/servers/wo/tests src/servers/iot/tests src/servers/utilities/tests src/servers/fmsr/tests src/servers/vibration/tests src/couchdb/tests -q -k 'not integration'
+        run: uv run pytest src/servers/wo/tests src/servers/iot/tests src/servers/utilities/tests src/servers/fmsr/tests src/servers/vibration/tests src/servers/robot/tests src/couchdb/tests -q -k 'not integration'
       - name: Optional adapter regressions
         env:
           LITELLM_LOCAL_MODEL_COST_MAP: 'True'
