@@ -509,6 +509,7 @@ async def _change_status(
     site_id: str,
     new_status: str,
     extra: Optional[Dict[str, Any]] = None,
+    note: Optional[str] = None,
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     with Timer() as t:
@@ -519,6 +520,12 @@ async def _change_status(
         doc["status_date"] = _iso(now or datetime.now(timezone.utc))
         if extra:
             doc.update(extra)
+        if note:
+            # Add to the notes, so the original report is not lost.
+            existing = doc.get("description_longdescription")
+            doc["description_longdescription"] = (
+                f"{existing}\n\n{note}" if existing else note
+            )
         await db.put(doc)
         return envelope(_public(doc), duration_ms=t_ms(t))
 
@@ -537,9 +544,8 @@ async def cancel_workorder(
     reason: Optional[str] = None,
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
-    """Cancel a work order (status → CAN)."""
-    extra = {"description_longdescription": reason} if reason else None
-    return await _change_status(db, wonum, site_id, "CAN", extra=extra, now=now)
+    """Cancel a work order (status → CAN), adding any reason to the existing notes."""
+    return await _change_status(db, wonum, site_id, "CAN", note=reason, now=now)
 
 
 async def assign_technician(
@@ -581,14 +587,14 @@ async def close_workorder(
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """Close a work order (status → COMP), recording actual hours, failure code, resolution,
-    and stamping `actfinish`."""
+    and stamping `actfinish`. Resolution notes are added to the existing notes."""
     now = now or datetime.now(timezone.utc)
     extra: Dict[str, Any] = {"actlabhrs": actual_hours, "actfinish": _iso(now)}
     if failure_code:
         extra["failurecode"] = failure_code
-    if resolution_notes:
-        extra["description_longdescription"] = resolution_notes
-    return await _change_status(db, wonum, site_id, "COMP", extra=extra, now=now)
+    return await _change_status(
+        db, wonum, site_id, "COMP", extra=extra, note=resolution_notes, now=now
+    )
 
 
 def t_ms(timer: Timer) -> int:

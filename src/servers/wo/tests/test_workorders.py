@@ -84,6 +84,46 @@ class FakeCouch:
 T0 = datetime(2020, 4, 28, 9, 0, 0, tzinfo=timezone.utc)
 
 
+def _order_with_notes(notes):
+    db = FakeCouch()
+    asyncio.run(
+        wo.create_workorder(
+            db, "Seal leak", "PUMP3", "MAIN", wonum="WO-1", notes=notes, now=T0
+        )
+    )
+    return db
+
+
+def _saved_notes(db):
+    order = asyncio.run(wo.get_workorder(db, "WO-1", "MAIN"))
+    return order["data"].get("description_longdescription")
+
+
+CANCEL = (wo.cancel_workorder, "reason")
+CLOSE = (wo.close_workorder, "resolution_notes")
+
+
+@pytest.mark.parametrize("action, argument", [CANCEL, CLOSE])
+def test_cancel_and_close_keep_the_existing_notes(action, argument):
+    db = _order_with_notes("Leak seen at the drive end")
+    asyncio.run(action(db, "WO-1", "MAIN", **{argument: "Duplicate of WO-2"}))
+    assert _saved_notes(db) == "Leak seen at the drive end\n\nDuplicate of WO-2"
+
+
+@pytest.mark.parametrize("action, argument", [CANCEL, CLOSE])
+def test_cancel_and_close_save_the_text_when_there_are_no_notes(action, argument):
+    db = _order_with_notes(None)
+    asyncio.run(action(db, "WO-1", "MAIN", **{argument: "Duplicate of WO-2"}))
+    assert _saved_notes(db) == "Duplicate of WO-2"
+
+
+@pytest.mark.parametrize("action", [wo.cancel_workorder, wo.close_workorder])
+def test_cancel_and_close_without_text_leave_the_notes_alone(action):
+    db = _order_with_notes("Leak seen at the drive end")
+    asyncio.run(action(db, "WO-1", "MAIN"))
+    assert _saved_notes(db) == "Leak seen at the drive end"
+
+
 async def scenario():
     db = FakeCouch()
 
