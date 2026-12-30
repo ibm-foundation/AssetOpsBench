@@ -13,6 +13,7 @@ import time
 import uuid
 
 import numpy as np
+import pytest
 
 from ..io import refs
 from ..main import mcp
@@ -131,12 +132,20 @@ def test_valid_csv_outside_roots_and_symlink_to_it_are_refused(monkeypatch):
     with open(target, "w") as fh:
         fh.write("timestamp,value\n2020-01-01,1\n2020-01-02,2\n")
     monkeypatch.setenv("TSFM_DATA_ROOTS", refs._ensure_workdir())
+
+    r = _call("data_quality", {"dataset_path": target})
+    assert "outside the allowed data directories" in r.get("error", ""), (target, r)
+
     link = os.path.join(refs.WORKDIR, f"link_{uuid.uuid4().hex}.csv")
-    os.symlink(target, link)
     try:
-        for p in (target, link):
-            r = _call("data_quality", {"dataset_path": p})
-            assert "outside the allowed data directories" in r.get("error", ""), (p, r)
+        os.symlink(target, link)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("creating symlinks requires elevated privileges on Windows")
+        raise
+    try:
+        r = _call("data_quality", {"dataset_path": link})
+        assert "outside the allowed data directories" in r.get("error", ""), (link, r)
     finally:
         os.unlink(link)
 
@@ -153,7 +162,9 @@ def test_plan_step_id_cannot_write_outside_workdir():
 
 def test_agent_checkpoint_folder_is_allowed_and_repo_code_is_not():
     # save_to "artifacts/output/..." is how agents persist a fine-tune; the code next to it is not
-    assert refs._path("artifacts/output/tuned_models/x").endswith("artifacts/output/tuned_models/x")
+    assert refs._path("artifacts/output/tuned_models/x").endswith(
+        os.path.normpath("artifacts/output/tuned_models/x")
+    )
     for p in ("artifacts/tsfm_models", "src/servers/tsfm/main.py", "artifacts/output/../../src"):
         try:
             refs._path(p)
