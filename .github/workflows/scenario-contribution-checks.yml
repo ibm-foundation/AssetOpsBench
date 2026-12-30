@@ -6,6 +6,7 @@ on:
       - 'runtime/requirements-host.txt'
       - 'runtime/isolation/compose.yaml'
       - 'docs/scenario-contributions/**'
+      - 'examples/tasks/**'
       - '.agents/skills/review-harbor-scenario/**'
       - '.github/ISSUE_TEMPLATE/scenario-proposal.yml'
       - '.github/workflows/scenario-*.yml'
@@ -29,3 +30,5 @@ jobs:
           .venv-scenario-review/bin/pip install -r runtime/requirements-host.txt PyYAML==6.0.2
       - name: Synthetic regression controls and rubric structure
         run: .venv-scenario-review/bin/python -m unittest discover -s scripts/scenario_review/tests -v
+      - name: Example task answers and graders
+        run: python3 examples/tasks/test_examples.py

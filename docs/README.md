@@ -2,6 +2,8 @@
 
 Start with **[Run with Harbor](harbor-runtime.md)**: install, images, shared CouchDB, file exchange, execution and verification.
 
+New to Harbor tasks? Try the three **[example tasks](../examples/tasks/README.md)**.
+
 References:
 
 - [Research and community](research-and-community.md) — public papers, datasets, tutorials, leaderboards, events and contributors.

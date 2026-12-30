@@ -12,7 +12,7 @@ The repository keeps secret scanning alongside its runtime/data release guards. 
 | `.github/workflows/secret-scan.yml` | Public CI secret scans |
 | `scripts/check_env_templates.py` | Checks staged environment templates |
 | `scripts/check_task_data.py` | Checks added data under `src/couchdb/`, `tasks/`, `examples/` and `runtime/` against `src/couchdb/.allowed_datafiles` |
-| `scripts/check_runtime_release.py` | Rejects task/data/research changes in this runtime-only release |
+| `scripts/check_runtime_release.py` | Rejects task/data/research changes in this runtime-only release, except text and code under `examples/tasks/` |
 
 The files are already at their repository paths; no copy/rename setup is needed. Use a development environment with the required tools and follow your organization's local-hook installation process. Where pre-commit is already configured:
 
