@@ -1,0 +1,4 @@
+repository = "pavani-nunna/assetopsbench-mechsense-harbor"
+sha = "fc51bcfe4c86271ee717b9bb5d3df4dc9c1ed5e3"
+task_path = "tasks/condition-monitoring/cwru-bearing-severity-generalization"
+proposal = 726
