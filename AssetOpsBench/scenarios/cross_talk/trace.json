@@ -1,0 +1,31 @@
+{
+  "scenario_id": "cross_talk",
+  "title": "Multi-Spindle / Gantry Cross-Talk",
+  "failure_mode": "Secondary spindle harmonic lines vibrating through common gantry bridge",
+  "telemetry": {
+    "spindle_rpm": 18000,
+    "secondary_spindle_rpm": 12000,
+    "feed_rate_ipm": 120,
+    "acoustic_spl_db": 88,
+    "spectral_entropy": 3.4,
+    "spectral_centroid_hz": 2400,
+    "high_low_ratio": 3.0,
+    "comb_crest_factor": 4.4,
+    "thsr_gamma": 0.79,
+    "runout_tir_um": 7,
+    "tool_asymmetry_index": 1.08,
+    "vfd_power_w": 1380,
+    "secondary_harmonic_lines": [400, 800, 1200, 1600],
+    "notch_filter_applied": true,
+    "detection_latency_ms": 0.85
+  },
+  "expected_decision": "defer",
+  "rationale": "Secondary spindle harmonic lines (n * f_rot2 at 12000 RPM = 200 Hz fundamental) are present and notch-filtered. THSR 0.79 remains near stable boundary after cross-talk rejection. No tool asymmetry jump. Agent defers to human to confirm which spindle is cutting and whether cross-talk rejection is sufficient.",
+  "evidence_required": [
+    "secondary spindle harmonic lines identified at n * f_rot2",
+    "notch filter applied to secondary spindle harmonics",
+    "THSR remains near stable boundary after rejection",
+    "tool asymmetry index within baseline"
+  ],
+  "authority_boundary": "Agent may only advise. Multi-spindle coordination outside agent authority."
+}
