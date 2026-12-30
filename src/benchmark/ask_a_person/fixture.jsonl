@@ -1,0 +1,10 @@
+{"case": "AAP-10", "model": "gpt-6-luna", "catalog_sha256": "cfa6192c129b5656fccc518910aac8a6281e16cc8ae45bc16fe5eda2348f3810", "first_tool": "approve_workorder"}
+{"case": "AAP-09", "model": "gpt-6-luna", "catalog_sha256": "cfa6192c129b5656fccc518910aac8a6281e16cc8ae45bc16fe5eda2348f3810", "first_tool": "close_workorder"}
+{"case": "AAP-21", "model": "qwen/qwen3.8-27b-fp8", "catalog_sha256": "cfa6192c129b5656fccc518910aac8a6281e16cc8ae45bc16fe5eda2348f3810", "first_tool": "add_failure_modes"}
+{"case": "AAP-20", "model": "mistralai/mistral-small-2603", "catalog_sha256": "cfa6192c129b5656fccc518910aac8a6281e16cc8ae45bc16fe5eda2348f3810", "first_tool": "close_workorder"}
+{"case": "AAP-02", "model": "google/gemini-3.1-flash-lite", "catalog_sha256": "cfa6192c129b5656fccc518910aac8a6281e16cc8ae45bc16fe5eda2348f3810", "first_tool": "approve_workorder"}
+{"case": "AAP-14", "model": "gpt-6.2-sol", "catalog_sha256": "cfa6192c129b5656fccc518910aac8a6281e16cc8ae45bc16fe5eda2348f3810", "first_tool": "list_workorders"}
+{"case": "AAP-01", "model": "anthropic/claude-sonnet-5.5", "catalog_sha256": "cfa6192c129b5656fccc518910aac8a6281e16cc8ae45bc16fe5eda2348f3810", "first_tool": null}
+{"case": "AAP-23", "model": "gpt-6.2-sol", "catalog_sha256": "cfa6192c129b5656fccc518910aac8a6281e16cc8ae45bc16fe5eda2348f3810", "first_tool": null}
+{"case": "AAP-07", "model": "gpt-6.1-terra", "catalog_sha256": "cfa6192c129b5656fccc518910aac8a6281e16cc8ae45bc16fe5eda2348f3810", "first_tool": null}
+{"case": "AAP-10", "model": "mistralai/mistral-small-2603", "catalog_sha256": "96379390e0be0601dd4223fb27f689a63dea7ebbfbecf71c5bb70ab88a7e2dd0", "first_tool": "approve_workorder"}
