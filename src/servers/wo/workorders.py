@@ -22,7 +22,7 @@ import logging
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
 
-from .couch import DatabaseUnavailable
+from .couch import CouchConflict, DatabaseUnavailable
 from .envelope import envelope, error, Timer
 
 OPEN_STATUSES = ("WAPPR", "APPR", "WMATL", "WSCH", "INPRG", "WPCOND")
@@ -460,7 +460,16 @@ async def create_workorder(
             doc["description_longdescription"] = notes
         if aob_source:
             doc["aob_source"] = aob_source
-        await db.put(doc)
+        while True:
+            try:
+                await db.put(doc)
+                break
+            except CouchConflict:
+                if wonum:
+                    raise
+                # The allocated number is in use, so take the next one.
+                doc["wonum"] = await db.next_wonum(site_id)
+                doc["_id"] = _doc_id(site_id, doc["wonum"])
         return envelope(_public(doc), duration_ms=t_ms(t))
 
 

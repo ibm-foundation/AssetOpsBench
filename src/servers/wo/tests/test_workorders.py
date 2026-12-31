@@ -12,12 +12,17 @@ from datetime import datetime, timezone
 import pytest
 
 from servers.wo import main, workorders as wo
+from servers.wo.couch import CouchClient, CouchConflict, CouchError
 from servers.wo.models import ErrorResult, FailureCodesResult
 
 
 class FakeCouch:
     """Implements the small CouchClient interface against a dict, including the
-    subset of Mango operators the tools use ($in, $gte, $lte, $elemMatch)."""
+    subset of Mango operators the tools use ($in, $gte, $lte, $elemMatch).
+
+    Like CouchDB, it checks the type and revision of every document except `_local/` ones."""
+
+    next_wonum = CouchClient.next_wonum
 
     def __init__(self):
         self.docs = {}
@@ -28,6 +33,11 @@ class FakeCouch:
         return dict(d) if d else None
 
     async def put(self, doc):
+        if not doc["_id"].startswith("_local/"):
+            if doc.get("type") != "workorder":
+                raise CouchError("database request failed (HTTP 403)")
+            if doc.get("_rev") != self.docs.get(doc["_id"], {}).get("_rev"):
+                raise CouchConflict(f"conflict updating {doc['_id']} (stale _rev)")
         self._rev += 1
         doc = dict(doc)
         doc["_rev"] = f"{self._rev}-x"
@@ -37,14 +47,6 @@ class FakeCouch:
     async def delete(self, doc_id, rev):
         self.docs.pop(doc_id, None)
         return {"ok": True}
-
-    async def next_wonum(self, site_id):
-        cid = f"counter:{site_id.upper()}"
-        doc = self.docs.get(cid) or {"_id": cid, "type": "counter", "value": 1000}
-        doc = dict(doc)
-        doc["value"] = int(doc["value"]) + 1
-        await self.put(doc)
-        return str(doc["value"])
 
     def _match(self, doc, selector):
         for k, cond in selector.items():
@@ -193,6 +195,31 @@ async def scenario():
 
 def test_lifecycle():
     asyncio.run(scenario())
+
+
+async def _create(db, **extra):
+    result = await wo.create_workorder(
+        db, description="PM", asset_num="AHU2", site_id="MAIN", now=T0, **extra
+    )
+    return result["data"]["wonum"]
+
+
+@pytest.mark.anyio
+async def test_new_order_without_a_number_skips_numbers_in_use() -> None:
+    db = FakeCouch()
+    for wonum in ("1001", "1002", "1004"):
+        await _create(db, wonum=wonum)
+
+    assert [await _create(db), await _create(db)] == ["1003", "1005"]
+
+
+@pytest.mark.anyio
+async def test_new_order_with_a_number_in_use_is_rejected() -> None:
+    db = FakeCouch()
+    await _create(db, wonum="1001")
+
+    with pytest.raises(CouchConflict):
+        await _create(db, wonum="1001")
 
 
 def _fcc_db() -> FakeCouch:
