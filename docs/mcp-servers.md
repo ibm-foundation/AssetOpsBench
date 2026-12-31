@@ -127,7 +127,7 @@ Source: [`src/servers/tsfm/main.py`](../src/servers/tsfm/main.py).
 | `get_feature_lineage` | `feature_id` | Return a feature card’s ancestors, root and direct children. |
 | `recipe_template` | — | Return the recipe contract: the shape `run_recipe` and `run_tabular_recipe` require. |
 | `run_recipe` | `dataset_path`, `timestamp_column`, `target_columns`, `recipe`, `asset_id?`, `parent_run_id?` | Run a forecasting or anomaly-detection recipe on a target series from a file pointer. |
-| `run_tabular_recipe` | `dataset_path`, `recipe`, `label_column?`, `asset_id?` | Run a series-to-tabular recipe over feature values: regression, classification, or clustering. |
+| `run_tabular_recipe` | `dataset_path`, `recipe`, `label_column?`, `asset_id?` | Run a series-to-tabular recipe over feature values: regression, classification, or clustering. Clustering standardises the features first; the silhouette score is computed on the standardised features. |
 | `run_plan` | `plan_spec`, `asset_id?`, `scenario_id?` | Execute a plan: a DAG of recipes chained by file pointers. |
 | `evaluate` | `recipe`, `configs` | Evaluate a recipe across several dataset configs, GIFT-Eval style. |
 | `get_result` | `task_type`, `result_id` | Fetch one persisted result by task type and result id. |
