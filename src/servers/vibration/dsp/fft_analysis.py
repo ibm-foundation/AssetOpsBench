@@ -17,6 +17,42 @@ from scipy import signal as sig
 from typing import Optional
 
 
+def single_sided_amplitude(
+    fft_vals: np.ndarray, window: np.ndarray, n_fft: int
+) -> np.ndarray:
+    """
+    Turn ``rfft`` output of a windowed signal into a peak-amplitude spectrum.
+
+    The spectrum is divided by the window sum (its coherent gain times the
+    window length), so a sine of amplitude A reads A at its bin for every
+    window type, and a constant offset C reads C at 0 Hz. Every bin except DC
+    and, for an even ``n_fft``, the Nyquist bin is doubled to fold in the
+    negative frequencies; DC and Nyquist have no mirror image and are not.
+
+    If the window sums to zero (for example ``np.hanning(2)``, which is all
+    zeros), the windowed signal is all zeros and carries no amplitude
+    information, so an all-zero spectrum is returned instead of dividing by
+    zero.
+
+    Args:
+        fft_vals: Output of ``np.fft.rfft(data * window, n=n_fft)``.
+        window: The window that was applied (length = number of samples).
+        n_fft: FFT length passed to ``rfft``.
+
+    Returns:
+        Linear peak-amplitude spectrum, same length as ``fft_vals``.
+    """
+    window_sum = float(np.sum(window))
+    if window_sum <= 0.0:
+        return np.zeros(len(fft_vals))
+
+    amplitude = (2.0 / window_sum) * np.abs(fft_vals)
+    amplitude[0] /= 2.0  # DC has no negative-frequency twin
+    if n_fft % 2 == 0 and len(amplitude) > 1:
+        amplitude[-1] /= 2.0  # nor does the Nyquist bin
+    return amplitude
+
+
 def compute_fft(
     data: np.ndarray,
     fs: float,
@@ -35,6 +71,15 @@ def compute_fft(
     Returns:
         Dictionary with 'frequencies' (Hz), 'magnitude' (linear),
         'magnitude_db' (dB), and 'resolution_hz'
+
+    Note:
+        'magnitude' is the physical peak amplitude: a sine of amplitude A
+        reads A whichever window is used, and a DC offset reads its value.
+        Earlier versions divided by the signal length instead of the window
+        sum, so their magnitudes were low by the window's coherent gain
+        (hann x0.50, hamming x0.54, blackman x0.42, rectangular x1.0).
+        Current values are therefore about 2x (hann), 1.85x (hamming) and
+        2.38x (blackman) the old ones; rectangular is unchanged.
     """
     n = len(data)
     if n_fft is None:
@@ -52,9 +97,9 @@ def compute_fft(
     fft_vals = np.fft.rfft(windowed, n=n_fft)
     freqs = np.fft.rfftfreq(n_fft, d=1.0 / fs)
 
-    # Magnitude (single-sided, compensated for window energy loss)
-    magnitude = (2.0 / n) * np.abs(fft_vals)
-    magnitude[0] /= 2.0  # DC component not doubled
+    # Single-sided peak amplitude, normalised by the window sum (see
+    # single_sided_amplitude for DC, Nyquist and zero-sum windows).
+    magnitude = single_sided_amplitude(fft_vals, w, n_fft)
 
     # Convert to dB (reference: 1.0)
     magnitude_db = 20 * np.log10(magnitude + 1e-12)
