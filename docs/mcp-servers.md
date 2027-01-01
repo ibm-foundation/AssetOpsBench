@@ -82,7 +82,7 @@ Source: [`src/servers/wo/main.py`](../src/servers/wo/main.py).
 | `get_schedule_calendar` | `site_id`, `date_from?`, `date_to?`, `group_by?` | List scheduled, non-terminal work orders, grouped by day by default. |
 | `get_my_assigned_workorders` | `labor_code`, `site_id?`, `open_only?` | Work orders assigned to a given technician (labor code). |
 | `get_failure_codes` | `code?` | Read the FCC failure-code reference catalog from CouchDB. |
-| `generate_work_order` | `description`, `asset_num`, `site_id`, `priority?`, `work_type?`, `reported_by?`, `location?`, `notes?`, `wonum?`, `aob_source?` | Create a work order (status WAPPR). Attach aob_source provenance (agent/trigger/evidence). |
+| `generate_work_order` | `description`, `asset_num`, `site_id`, `priority?`, `work_type?`, `reported_by?`, `location?`, `notes?`, `wonum?`, `aob_source?` | Create a work order (status WAPPR). Attach aob_source provenance (agent/trigger/evidence). `aob_source.agent` is one of `iot`, `fmsr`, `tsfm`, `wo`, `human`; `aob_source.trigger_type` is one of `anomaly_detection`, `forecast`, `failure_mode`, `rule_monitoring`, `inspection`, `manual`, `agent` (own analysis), `instruction` (user request). |
 | `update_workorder` | `wonum`, `site_id`, `description?`, `priority?`, `location?`, `asset_num?`, `notes?`, `failure_code?` | Update mutable fields on a work order. |
 | `approve_workorder` | `wonum`, `site_id` | Approve a work order (-> APPR). |
 | `assign_technician` | `wonum`, `site_id`, `labor_code`, `craft?`, `start_date?`, `hours_planned?` | Assign a technician (adds a wplabor line). |
