@@ -30,6 +30,20 @@ APPROVED_PENDING = ("APPR", "WMATL", "WSCH", "INPRG", "WPCOND")
 TERMINAL = ("COMP", "CLOSE", "CAN")
 ALL_STATUSES = OPEN_STATUSES + ("COMP", "CLOSE", "CAN")
 WORKTYPES = ("CM", "PM", "EM", "PdM", "CAL", "INSP", "GEN")
+# Allowed aob_source values. Keep in step with src/couchdb/_design_workorders.json.
+SOURCE_VALUES = {
+    "agent": ("iot", "fmsr", "tsfm", "wo", "human"),
+    "trigger_type": (
+        "anomaly_detection",
+        "forecast",
+        "failure_mode",
+        "rule_monitoring",
+        "inspection",
+        "manual",
+        "agent",
+        "instruction",
+    ),
+}
 FCC_QUERY_LIMIT = 1000
 logger = logging.getLogger("wo-mcp-server")
 
@@ -435,6 +449,12 @@ async def create_workorder(
         return error("priority must be between 1 and 5", "VALIDATION_ERROR")
     if work_type not in WORKTYPES:
         return error(f"work_type must be one of {WORKTYPES}", "VALIDATION_ERROR")
+    for field, allowed in SOURCE_VALUES.items():
+        value = (aob_source or {}).get(field)
+        if value not in (None, "") and value not in allowed:
+            return error(
+                f"aob_source.{field} must be one of {allowed}", "VALIDATION_ERROR"
+            )
 
     with Timer() as t:
         now = now or datetime.now(timezone.utc)

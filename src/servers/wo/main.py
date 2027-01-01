@@ -286,7 +286,13 @@ async def generate_work_order(
     wonum: Optional[str] = None,
     aob_source: Optional[Dict[str, Any]] = None,
 ) -> Union[WorkOrderMutationResult, ErrorResult]:
-    """Create a work order (status WAPPR). Attach aob_source provenance (agent/trigger/evidence)."""
+    """Create a work order (status WAPPR). Attach aob_source provenance (agent/trigger/evidence).
+
+    aob_source.agent, if given, is one of: iot, fmsr, tsfm, wo, human.
+    aob_source.trigger_type, if given, is one of: anomaly_detection, forecast,
+    failure_mode, rule_monitoring, inspection, manual, agent (the agent's own
+    analysis), instruction (a user's request).
+    """
     res = await wo.create_workorder(
         db(),
         description=description,
