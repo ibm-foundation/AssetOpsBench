@@ -168,10 +168,23 @@ def evaluate_recipe(
     }
 
 
+def _usable_score(score: float | None) -> float | None:
+    """Return a score that can be compared (finite and nonnegative, zero included), else None."""
+    if score is None or not np.isfinite(score) or score < 0:
+        return None
+    return float(score)
+
+
 def leaderboard(
     store, recipes: Dict[str, dict], configs: List[dict], by: str = "norm_crps"
 ) -> dict:
-    """Rank recipes per config (lower=better) and report the MEAN RANK (GIFT-Eval aggregation)."""
+    """Rank recipes per config (lower=better) and report the MEAN RANK (GIFT-Eval aggregation).
+
+    Tied recipes share the average of the ranks they span, and recipes without a usable score rank
+    below every scored one. A config where no recipe has a usable score on the selected metric is
+    marked `scorable: False` and left out of the mean ranks; `n_ranked_configs` is the number that
+    counted. With no scorable config, `status` is "unranked" and every `mean_rank` is None.
+    """
     # the seasonal-naive baseline is recipe-independent: compute it once per config and reuse it
     # across every recipe (avoids an O(recipes x configs) recompute).
     baselines = [
@@ -186,25 +199,51 @@ def leaderboard(
     }
     fallback = "norm_mase" if by == "norm_crps" else "norm_crps"
     ranks = {name: [] for name in recipes}
+    metric_per_config = []
     for i, cfg in enumerate(configs):
-        scored = []
-        for name in recipes:
-            row = evals[name]["per_config"][i]
-            v = row.get(by) if row.get(by) is not None else row.get(fallback)
-            scored.append((name, v if v is not None else float("inf")))
-        scored.sort(key=lambda t: t[1])
-        for rank, (name, _) in enumerate(scored, 1):
+        # Metric selection and ranking both read these filtered scores, so they always agree on
+        # which scores are usable.
+        usable = {
+            metric: {
+                name: _usable_score(evals[name]["per_config"][i].get(metric))
+                for name in recipes
+            }
+            for metric in (by, fallback)
+        }
+        # Rank every recipe in a config on ONE metric. Falling back per recipe would compare,
+        # say, one recipe's norm_crps against another's norm_mase: different quantities, so the
+        # ordering is meaningless. Use `by` only when every recipe has it; otherwise rank them
+        # all on the fallback.
+        metric = by if all(v is not None for v in usable[by].values()) else fallback
+        scores = pd.Series(usable[metric], dtype=float)
+        scorable = bool(scores.notna().any())
+        metric_per_config.append(
+            {"config": cfg["name"], "metric": metric, "scorable": scorable}
+        )
+        if not scorable:
+            continue
+        for name, rank in scores.rank(method="average", na_option="bottom").items():
             ranks[name].append(rank)
-    board = sorted(
-        (
-            (name, round(float(np.mean(rk)), 3), evals[name]["agg"])
-            for name, rk in ranks.items()
-        ),
-        key=lambda t: t[1],
+    n_ranked = sum(entry["scorable"] for entry in metric_per_config)
+    mean_ranks = {
+        name: round(float(np.mean(rk)), 3) if rk else None for name, rk in ranks.items()
+    }
+    # Every recipe is ranked on the same configs, so mean ranks are all set or all None. Order
+    # equal ones by name to keep the listing independent of the order recipes were passed in.
+    order = sorted(
+        recipes, key=lambda name: (mean_ranks[name] if n_ranked else 0, name)
     )
     return {
         "ranked_by": by,
+        "status": "ranked" if n_ranked else "unranked",
+        "metric_per_config": metric_per_config,
         "leaderboard": [
-            {"recipe": n, "mean_rank": mr, "agg": agg} for n, mr, agg in board
+            {
+                "recipe": name,
+                "mean_rank": mean_ranks[name],
+                "n_ranked_configs": n_ranked,
+                "agg": evals[name]["agg"],
+            }
+            for name in order
         ],
     }
